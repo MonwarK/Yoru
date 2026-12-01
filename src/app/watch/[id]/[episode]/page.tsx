@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -5,6 +6,8 @@ import { Breadcrumbs } from "@/features/anime/breadcrumbs";
 import { DetailSkeleton } from "@/features/anime/detail-skeleton";
 import { EpisodeList } from "@/features/anime/episode-list";
 import { loadAnimeOr404 } from "@/features/anime/load-anime";
+import { getProgress } from "@/features/library/library-server";
+import { MarkWatchedButton } from "@/features/library/mark-watched-button";
 import { getEmbedSources } from "@/config/embeds";
 import { EmbedPlayer } from "@/features/playback/embed-player";
 import { getAnimeDetail } from "@/lib/anilist/service";
@@ -51,9 +54,14 @@ async function WatchView({ params }: Pick<Props, "params">) {
                 {anime.duration ? ` · ${anime.duration} min per episode` : ""}
               </p>
             </div>
-            <Link href={`/anime/${anime.id}`} className="focus-ring flex min-h-11 items-center rounded-md border border-white/25 px-4 text-sm">
-              Show details
-            </Link>
+            <div className="flex flex-wrap items-start gap-3">
+              <Suspense fallback={<span aria-hidden="true" className="block min-h-11 w-40" />}>
+                <WatchedControl animeId={anime.id} episode={episode} />
+              </Suspense>
+              <Link href={`/anime/${anime.id}`} className="focus-ring flex min-h-11 items-center rounded-md border border-white/25 px-4 text-sm">
+                Show details
+              </Link>
+            </div>
           </div>
           <nav aria-label="Episode navigation" className="mt-6 flex justify-between gap-4 border-y border-white/10 py-4">
             {episode > 1 ? (
@@ -92,4 +100,11 @@ async function WatchView({ params }: Pick<Props, "params">) {
       </div>
     </main>
   );
+}
+
+/** "Mark as watched" with the signed-in user's saved progress (read per request). */
+async function WatchedControl({ animeId, episode }: { animeId: number; episode: number }) {
+  const { userId } = await auth();
+  const progress = userId ? await getProgress(userId, animeId).catch(() => 0) : 0;
+  return <MarkWatchedButton key={`${animeId}-${episode}`} animeId={animeId} episode={episode} initialProgress={progress} signedIn={Boolean(userId)} />;
 }

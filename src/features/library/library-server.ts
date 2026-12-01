@@ -25,3 +25,16 @@ export async function countWatchlist(userId: string): Promise<number> {
   if (error) throw new Error(`Could not count your watchlist: ${error.message}`);
   return count ?? 0;
 }
+
+/** Episodes watched for one title (0 when it isn't in the library). */
+export async function getProgress(userId: string, animeId: number): Promise<number> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("library_entries")
+    .select("progress")
+    .eq("user_id", userId)
+    .eq("anime_id", animeId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load your progress: ${error.message}`);
+  return data?.progress ?? 0;
+}
