@@ -6,7 +6,7 @@ import { browser } from "react-dom";
 import { Poster } from "@/components/anime/poster";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Icon } from "@/components/ui/icon";
-import { useProfile } from "@/features/authentication/use-profile";
+import { updateStatusAction } from "@/features/authentication/profile-actions";
 import { previewCatalog } from "@/lib/anilist/preview-catalog";
 import { useLocalStore } from "@/lib/storage/use-local-store";
 import { FriendAvatar } from "./friend-avatar";
@@ -18,26 +18,39 @@ type Tab = (typeof TABS)[number];
 const tabId = (tab: string) => `profile-tab-${tab.split(" ").join("-")}`;
 const button = buttonStyles.outline;
 
+/** The signed-in user's real profile fields (from Supabase). */
+export type OwnProfile = {
+  displayName: string;
+  handle: string;
+  bio: string;
+  status: string;
+  favoriteGenre: string | null;
+  avatarColor: string;
+};
+
 /**
- * Demo social profile. `me` is editable and persisted in this browser;
- * other profiles are fictional and reset on reload.
+ * Social profile. For `me`, the name, username, genre and status are the
+ * user's real Supabase profile; viewing stats and activity are still sample
+ * data kept in this browser. Other profiles are fictional and reset on reload.
  */
-export function SocialProfile({ id }: { id: string }) {
+export function SocialProfile({ id, owner }: { id: string; owner?: OwnProfile }) {
   use(browser("Demo viewing history is stored in this browser's localStorage."));
   const own = id === "me";
-  const { profile } = useProfile();
   const base = own ? mockPeople[0] : mockPeople.find((item) => item.id === id);
   if (!base) throw new Error(`Unknown demo profile: ${id}`);
-  const person = own
-    ? {
-        ...base,
-        id: "me",
-        name: profile?.name || "Your demo profile",
-        handle: "your.story",
-        initials: (profile?.name || "You").slice(0, 2).toUpperCase(),
-        bio: "Collecting stories, one episode at a time.",
-      }
-    : base;
+  const person =
+    own && owner
+      ? {
+          ...base,
+          id: "me",
+          name: owner.displayName,
+          handle: owner.handle,
+          initials: initialsOf(owner.displayName),
+          color: owner.avatarColor,
+          genre: owner.favoriteGenre ?? "Anime",
+          bio: owner.bio || "Collecting stories, one episode at a time.",
+        }
+      : base;
 
   const [seed] = useState(() => seedViewingData(id, person.bio, Date.now()));
   const stored = useLocalStore<ViewingData>("yoru:profile-viewing-demo", seed);
@@ -49,7 +62,9 @@ export function SocialProfile({ id }: { id: string }) {
   const [selectedShow, setSelectedShow] = useState(0);
   const [notice, setNotice] = useState("");
   const [lastRemoval, setLastRemoval] = useState<ViewingData | null>(null);
-  const [draft, setDraft] = useState(data.status);
+  const [savedStatus, setSavedStatus] = useState(owner?.status ?? null);
+  const status = own ? savedStatus : data.status;
+  const [draft, setDraft] = useState(status ?? "");
 
   const { episodes, movies, series, genresWatched, completed, achievements, unlocked } = computeStats(data.entries);
   const selected = previewCatalog[selectedShow];
@@ -95,7 +110,7 @@ export function SocialProfile({ id }: { id: string }) {
 
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-surface">
         <div className="flex h-36 items-start justify-end bg-gradient-to-br from-[#513d72] via-[#43232e] to-[#161820] p-5 md:h-44">
-          <span className="h-fit rounded-full border border-white/25 bg-black/30 px-3 py-1 text-xs font-semibold tracking-wider">MOCK PROFILE</span>
+          <span className="h-fit rounded-full border border-white/25 bg-black/30 px-3 py-1 text-xs font-semibold tracking-wider">{own ? "SAMPLE VIEWING STATS" : "MOCK PROFILE"}</span>
         </div>
         <div className="relative px-6 pb-7 md:px-9">
           <div
@@ -119,14 +134,22 @@ export function SocialProfile({ id }: { id: string }) {
           </div>
           <div className="mt-6 rounded-lg border border-white/10 bg-canvas p-4">
             <p className="text-xs font-semibold tracking-widest text-crimson-soft">CURRENT STATUS</p>
-            <p className="mt-2 break-words text-sm leading-6 text-zinc-300">{data.status || "No status yet."}</p>
+            <p className="mt-2 break-words text-sm leading-6 text-zinc-300">{status || "No status yet."}</p>
           </div>
           {own && (
             <form
-              onSubmit={(event) => {
+              onSubmit={async (event) => {
                 event.preventDefault();
-                setData((previous) => ({ ...previous, status: draft.trim() }));
-                setNotice(`Status updated · ${new Date().toLocaleTimeString()}`);
+                const next = draft.trim();
+                const previous = savedStatus;
+                setSavedStatus(next);
+                const result = await updateStatusAction(next);
+                if (result.ok) {
+                  setNotice(`Status updated · ${new Date().toLocaleTimeString()}`);
+                } else {
+                  setSavedStatus(previous);
+                  setNotice(result.error ?? "We couldn’t save your status.");
+                }
               }}
               className="mt-4 flex flex-wrap gap-3"
             >
@@ -368,4 +391,9 @@ export function SocialProfile({ id }: { id: string }) {
       </p>
     </>
   );
+}
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase() || "YO";
 }

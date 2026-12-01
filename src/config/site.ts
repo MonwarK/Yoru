@@ -13,3 +13,20 @@ export function parseGenre(value: string | string[] | undefined): Genre {
   const candidate = Array.isArray(value) ? value[0] : value;
   return genres.find((genre) => genre === candidate) ?? "All anime";
 }
+
+/** Choices for "favourite genre" at sign-up (AniList genre names). */
+export const favoriteGenres = [
+  "Action",
+  "Adventure",
+  "Comedy",
+  "Drama",
+  "Fantasy",
+  "Horror",
+  "Mystery",
+  "Romance",
+  "Sci-Fi",
+  "Slice of Life",
+  "Sports",
+  "Supernatural",
+  "Thriller",
+] as const;

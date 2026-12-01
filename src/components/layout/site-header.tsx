@@ -5,8 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { mainNav } from "@/config/site";
-import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
-import { useProfile } from "@/features/authentication/use-profile";
+import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuthDialog } from "@/features/authentication/sign-in-dialog";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -111,18 +111,22 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 }
 
 function AccountActions() {
-  const { profile } = useProfile();
-  const openSignIn = useSignInDialog();
+  const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const openAuth = useAuthDialog();
   const ctaClass =
     "focus-ring hidden min-h-11 items-center gap-3 rounded-md bg-[#ed454d] px-5 text-sm font-semibold transition hover:bg-red-500 sm:flex";
 
-  if (!profile) {
+  // Reserve the space while Clerk loads so the header doesn't jump.
+  if (!isLoaded) return <span aria-hidden="true" className="min-h-11 w-24 sm:w-64" />;
+
+  if (!isSignedIn) {
     return (
       <>
-        <button onClick={openSignIn} className="focus-ring min-h-11 px-2 text-sm font-medium">
+        <button onClick={() => openAuth("sign-in")} className="focus-ring min-h-11 px-2 text-sm font-medium">
           Sign in
         </button>
-        <button onClick={openSignIn} className={ctaClass}>
+        <button onClick={() => openAuth("sign-up")} className={ctaClass}>
           Join the adventure
           <Icon name="arrow" className="h-4 w-4" />
         </button>
@@ -132,7 +136,7 @@ function AccountActions() {
   return (
     <>
       <Link href="/account" className="focus-ring flex min-h-11 items-center px-2 text-sm font-medium">
-        {profile.name}
+        {user?.firstName || "Your account"}
       </Link>
       <Link href="/watchlist" className={ctaClass}>
         My watchlist

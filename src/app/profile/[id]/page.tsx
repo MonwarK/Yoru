@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { requireProfile } from "@/features/authentication/profile";
 import { mockPeople } from "@/features/social/mock-data";
 import { SocialProfile } from "@/features/social/social-profile";
 
@@ -26,10 +27,22 @@ export default function ProfilePage({ params }: Props) {
 
 async function Profile({ params }: Pick<Props, "params">) {
   const { id } = await params;
+  const profile = await requireProfile(`/profile/${encodeURIComponent(id)}`);
   if (id !== "me" && !mockPeople.some((person) => person.id === id)) notFound();
+  const owner =
+    id === "me"
+      ? {
+          displayName: profile.display_name,
+          handle: profile.handle,
+          bio: profile.bio,
+          status: profile.status,
+          favoriteGenre: profile.favorite_genre,
+          avatarColor: profile.avatar_color,
+        }
+      : undefined;
   return (
     <Suspense fallback={loading}>
-      <SocialProfile key={id} id={id} />
+      <SocialProfile key={id} id={id} owner={owner} />
     </Suspense>
   );
 }

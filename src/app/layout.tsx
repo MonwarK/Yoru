@@ -1,8 +1,10 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SignInDialogProvider } from "@/features/authentication/sign-in-dialog";
+import { WatchlistProvider } from "@/features/library/use-watchlist";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -28,11 +30,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${dmSans.variable} antialiased`}>
       <body className="min-h-screen overflow-x-hidden bg-canvas font-sans text-white">
-        <SignInDialogProvider>
-          <SiteHeader />
-          {children}
-          <SiteFooter />
-        </SignInDialogProvider>
+        <ClerkProvider>
+          <SignInDialogProvider>
+            <WatchlistProvider>
+              <SiteHeader />
+              {children}
+              <SiteFooter />
+            </WatchlistProvider>
+          </SignInDialogProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

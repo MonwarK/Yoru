@@ -34,3 +34,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Database
+
+User data (profiles, friends, library tracking, activity, achievements) lives in Supabase Postgres, with Clerk as the identity provider. The schema is in `supabase/migrations/`. Setup, table reference and access rules are in [docs/architecture/database.md](docs/architecture/database.md). Sign-in flows and protected routes are in [docs/architecture/authentication.md](docs/architecture/authentication.md). Copy `.env.example` to `.env.local` and fill in the Clerk and Supabase keys.
