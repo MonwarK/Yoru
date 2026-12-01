@@ -9,6 +9,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { updateStatusAction } from "@/features/authentication/profile-actions";
 import { setEpisodeWatched } from "@/features/library/library-actions";
 import { FriendAvatar } from "./friend-avatar";
+import { initialsOf } from "./person";
 import type { ActivityItem, ProfileView } from "./profile-data";
 import { computeProfileStats, keepWatching, recentlyCompleted, type LibraryItem } from "./profile-stats";
 
@@ -19,11 +20,6 @@ type Filter = (typeof FILTERS)[number];
 const tabId = (tab: string) => `profile-tab-${tab.split(" ").join("-")}`;
 const button = buttonStyles.outline;
 const ICONS: readonly IconName[] = ["search", "play", "plus", "arrow", "check", "close", "chevron", "bookmark", "user", "volume"];
-
-function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase() || "YO";
-}
 
 function activityText(item: ActivityItem) {
   if (item.kind === "completed") return item.anime.format === "MOVIE" ? "Watched the movie" : "Completed";

@@ -1,6 +1,4 @@
-import type { MockPerson } from "./mock-data";
-
-export function FriendAvatar({ person }: { person: Pick<MockPerson, "color" | "initials"> }) {
+export function FriendAvatar({ person }: { person: { color: string; initials: string } }) {
   return (
     <span
       aria-hidden="true"

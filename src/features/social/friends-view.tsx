@@ -1,120 +1,165 @@
 "use client";
 
 import Link from "next/link";
-import { use, useState } from "react";
-import { browser } from "react-dom";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Poster } from "@/components/anime/poster";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Icon } from "@/components/ui/icon";
-import { previewCatalog } from "@/lib/anilist/preview-catalog";
-import { useLocalStore } from "@/lib/storage/use-local-store";
 import { padEpisode } from "@/lib/utils/format";
 import { FriendAvatar } from "./friend-avatar";
-import { mockActivities, mockPeople, type MockPerson } from "./mock-data";
+import type { FriendsPageData, Relation } from "./friends-data";
+import { activityText, timeAgo, type PersonCard } from "./person";
+import { acceptFriendRequest, removeFriendship, searchPeople, sendFriendRequest, setActivityLike } from "./social-actions";
 
-type SocialState = { friends: string[]; incoming: string[]; pending: string[]; liked: string[] };
-type FriendAction = "accept" | "decline" | "send" | "cancel" | "remove";
-
-const INITIAL_SOCIAL: SocialState = { friends: ["aki", "mika", "ren"], incoming: ["yuki"], pending: [], liked: [] };
 const TABS = ["Activity", "My friends", "Requests", "Find friends"] as const;
 type Tab = (typeof TABS)[number];
+const ACTIVITY_TYPES = ["All activity", "Watched", "Started", "Completed"] as const;
 const tabId = (tab: string) => `social-tab-${tab.split(" ").join("-")}`;
 
 const button = buttonStyles.outline;
 const accentButton = buttonStyles.outlineAccent;
 
-export function FriendsView() {
-  use(browser("Demo friendships are stored in this browser's localStorage."));
+export function FriendsView({ data }: { data: FriendsPageData }) {
+  const router = useRouter();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<Tab>("Activity");
-  const [search, setSearch] = useState("");
-  const [friend, setFriend] = useState("all");
-  const [activityType, setActivityType] = useState("All activity");
-  const [social, setSocial] = useLocalStore<SocialState>("yoru:social-demo", INITIAL_SOCIAL);
-  const [notice, setNotice] = useState("Demo mode · All people and activity on this page are fictional.");
+  const [friendFilter, setFriendFilter] = useState("all");
+  const [activityType, setActivityType] = useState<(typeof ACTIVITY_TYPES)[number]>("All activity");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<{ query: string; people: PersonCard[] } | null>(null);
+  const searchTimer = useRef<number | undefined>(undefined);
 
-  const switchTab = (next: Tab) => {
-    setTab(next);
-    setSearch("");
+  const { friends, incoming, outgoing, feed, suggestions } = data;
+  const relationOf = (id: string) =>
+    friends.find((item) => item.person.id === id)
+      ? "friend"
+      : incoming.find((item) => item.person.id === id)
+        ? "incoming"
+        : outgoing.find((item) => item.person.id === id)
+          ? "outgoing"
+          : "none";
+  const relationFor = (id: string): Relation | undefined =>
+    friends.find((item) => item.person.id === id) ?? incoming.find((item) => item.person.id === id) ?? outgoing.find((item) => item.person.id === id);
+
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+
+  const run = (key: string, action: () => Promise<{ ok: true } | { ok: false; error: string }>, success: string) => {
+    setBusy(key);
+    setNotice("");
+    startTransition(async () => {
+      const result = await action();
+      setBusy(null);
+      setNotice(result.ok ? success : result.error);
+      if (result.ok) router.refresh();
+    });
   };
 
-  const update = (id: string, action: FriendAction) => {
-    const person = mockPeople.find((item) => item.id === id);
-    if (!person) return;
-    setSocial((previous) => ({
-      ...previous,
-      friends:
-        action === "accept"
-          ? [...new Set([...previous.friends, id])]
-          : action === "remove"
-            ? previous.friends.filter((item) => item !== id)
-            : previous.friends,
-      incoming: action === "accept" || action === "decline" ? previous.incoming.filter((item) => item !== id) : previous.incoming,
-      pending:
-        action === "send"
-          ? [...new Set([...previous.pending, id])]
-          : action === "cancel"
-            ? previous.pending.filter((item) => item !== id)
-            : previous.pending,
-    }));
-    if (action === "remove" && friend === id) setFriend("all");
-    const messages: Record<FriendAction, string> = {
-      accept: `You and ${person.name} are now demo friends.`,
-      decline: `Declined ${person.name}’s demo request.`,
-      send: `Demo request sent to ${person.name}. No real notification was sent.`,
-      cancel: `Canceled your demo request to ${person.name}.`,
-      remove: `Removed ${person.name} from your demo friends.`,
-    };
-    setNotice(`${messages[action]} · ${new Date().toLocaleTimeString()}`);
+  const onSearch = (value: string) => {
+    setQuery(value);
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(async () => {
+      if (value.trim().length < 2) {
+        setResults(null);
+        return;
+      }
+      const result = await searchPeople(value);
+      if (result.ok) setResults({ query: value, people: result.value });
+      else setNotice(result.error);
+    }, 300);
   };
 
-  const friends = mockPeople.filter((person) => social.friends.includes(person.id));
-  const feed = mockActivities.filter(
-    (item) =>
-      social.friends.includes(item.person) &&
-      (friend === "all" || item.person === friend) &&
-      (activityType === "All activity" || item.action === activityType.toLowerCase()),
-  );
-  const people = mockPeople.filter(
-    (person) =>
-      `${person.name} ${person.handle}`.toLowerCase().includes(search.toLowerCase()) &&
-      (tab === "My friends"
-        ? social.friends.includes(person.id)
-        : tab === "Requests"
-          ? social.incoming.includes(person.id) || social.pending.includes(person.id)
-          : !social.friends.includes(person.id)),
+  const toggleLike = (id: string, liked: boolean, count: number) => {
+    const next = { liked: !liked, count: count + (liked ? -1 : 1) };
+    setLikes((previous) => ({ ...previous, [id]: next }));
+    startTransition(async () => {
+      const result = await setActivityLike(id, !liked);
+      if (!result.ok) {
+        setLikes((previous) => ({ ...previous, [id]: { liked, count } }));
+        setNotice(result.error);
+      }
+    });
+  };
+
+  const personActions = (person: PersonCard) => {
+    const relation = relationFor(person.id);
+    const state = relationOf(person.id);
+    const isBusy = busy === person.id;
+    return (
+      <>
+        <Link href={`/profile/${person.handle}`} className={`inline-flex items-center ${button}`}>
+          View profile
+        </Link>
+        {state === "friend" && relation && (
+          <button
+            disabled={isBusy}
+            onClick={() => {
+              if (window.confirm(`Remove ${person.displayName} from your friends?`)) {
+                run(person.id, () => removeFriendship(relation.friendshipId), `Removed ${person.displayName} from your friends.`);
+              }
+            }}
+            className={button}
+          >
+            Remove friend
+          </button>
+        )}
+        {state === "incoming" && relation && (
+          <>
+            <button disabled={isBusy} onClick={() => run(person.id, () => acceptFriendRequest(relation.friendshipId), `You and ${person.displayName} are now friends.`)} className={accentButton}>
+              Accept request
+            </button>
+            <button disabled={isBusy} onClick={() => run(person.id, () => removeFriendship(relation.friendshipId), `Declined ${person.displayName}’s request.`)} className={button}>
+              Decline
+            </button>
+          </>
+        )}
+        {state === "outgoing" && relation && (
+          <button disabled={isBusy} onClick={() => run(person.id, () => removeFriendship(relation.friendshipId), `Cancelled your request to ${person.displayName}.`)} className={button}>
+            Cancel request
+          </button>
+        )}
+        {state === "none" && (
+          <button
+            disabled={isBusy}
+            onClick={() =>
+              run(
+                person.id,
+                async () => {
+                  const result = await sendFriendRequest(person.id);
+                  return result.ok ? { ok: true as const } : result;
+                },
+                `Friend request sent to ${person.displayName}.`,
+              )
+            }
+            className={`${accentButton} flex items-center gap-2`}
+          >
+            <Icon name="plus" className="h-4 w-4" />
+            Add friend
+          </button>
+        )}
+      </>
+    );
+  };
+
+  const visibleFeed = feed.filter(
+    (item) => (friendFilter === "all" || item.person.id === friendFilter) && (activityType === "All activity" || item.kind === activityType.toLowerCase()),
   );
 
-  const personActions = (person: MockPerson) => (
-    <>
-      <Link href={`/profile/${person.id}`} className={`inline-flex items-center ${button}`}>
-        View profile
-      </Link>
-      {social.friends.includes(person.id) ? (
-        <button onClick={() => update(person.id, "remove")} className={button}>
-          Remove friend
-        </button>
-      ) : social.incoming.includes(person.id) ? (
-        <>
-          <button onClick={() => update(person.id, "accept")} className={accentButton}>
-            Accept request
-          </button>
-          <button onClick={() => update(person.id, "decline")} className={button}>
-            Decline
-          </button>
-        </>
-      ) : social.pending.includes(person.id) ? (
-        <button onClick={() => update(person.id, "cancel")} className={button}>
-          Cancel request
-        </button>
-      ) : (
-        <button onClick={() => update(person.id, "send")} className={`${accentButton} flex items-center gap-2`}>
-          <Icon name="plus" className="h-4 w-4" />
-          Add friend
-        </button>
-      )}
-    </>
-  );
+  const peopleForTab: PersonCard[] =
+    tab === "My friends"
+      ? friends.map((item) => item.person)
+      : tab === "Requests"
+        ? [...incoming, ...outgoing].map((item) => item.person)
+        : (results && results.query === query ? results.people : suggestions);
+
+  const statusLine = (person: PersonCard) => {
+    const state = relationOf(person.id);
+    return state === "incoming" ? "Sent you a friend request" : state === "outgoing" ? "Request sent · Waiting for a reply" : state === "friend" ? "In your circle" : "On Yoru";
+  };
 
   return (
     <>
@@ -124,7 +169,7 @@ export function FriendsView() {
           <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl">Find your people.</h1>
           <p className="mt-4 text-sm leading-7 text-zinc-300">Keep up with your circle. Discover your next obsession through theirs.</p>
         </div>
-        <button onClick={() => switchTab("Find friends")} className={`${accentButton} flex items-center gap-3`}>
+        <button onClick={() => setTab("Find friends")} className={`${accentButton} flex items-center gap-3`}>
           <Icon name="plus" />
           Find friends
         </button>
@@ -134,8 +179,8 @@ export function FriendsView() {
         {(
           [
             [friends.length, "Friends"],
-            [social.incoming.length, "Incoming requests"],
-            [mockActivities.filter((item) => social.friends.includes(item.person)).length, "Activity updates"],
+            [incoming.length, "Incoming requests"],
+            [feed.length, "Activity updates"],
           ] as const
         ).map(([value, label]) => (
           <div key={label} className="flex items-baseline gap-2">
@@ -143,10 +188,9 @@ export function FriendsView() {
             <span className="text-sm text-zinc-300">{label}</span>
           </div>
         ))}
-        <span className="ml-auto self-center rounded-full border border-crimson-soft/30 px-3 py-1 text-xs text-blush">MOCK SOCIAL PREVIEW</span>
       </div>
 
-      <p role="status" className="my-5 min-h-6 text-sm leading-6 text-zinc-300">
+      <p role="status" aria-live="polite" className="my-5 min-h-6 text-sm leading-6 text-zinc-300">
         {notice}
       </p>
 
@@ -158,15 +202,11 @@ export function FriendsView() {
             role="tab"
             aria-selected={tab === item}
             aria-controls="social-panel"
-            onClick={() => switchTab(item)}
-            className={`focus-ring min-h-12 shrink-0 border-b-2 px-1 text-sm font-semibold ${
-              tab === item ? "border-crimson text-white" : "border-transparent text-zinc-300"
-            }`}
+            onClick={() => setTab(item)}
+            className={`focus-ring min-h-12 shrink-0 border-b-2 px-1 text-sm font-semibold ${tab === item ? "border-crimson text-white" : "border-transparent text-zinc-300"}`}
           >
             {item}
-            {item === "Requests" && social.incoming.length > 0 && (
-              <span className="ml-2 rounded bg-crimson-deep px-1.5 py-0.5 text-xs">{social.incoming.length}</span>
-            )}
+            {item === "Requests" && incoming.length > 0 && <span className="ml-2 rounded bg-crimson-deep px-1.5 py-0.5 text-xs">{incoming.length}</span>}
           </button>
         ))}
       </div>
@@ -181,91 +221,77 @@ export function FriendsView() {
                   Show
                   <select
                     value={activityType}
-                    onChange={(event) => setActivityType(event.target.value)}
+                    onChange={(event) => setActivityType(event.target.value as (typeof ACTIVITY_TYPES)[number])}
                     className="focus-ring ml-3 min-h-11 rounded-md border border-white/20 bg-elevated px-3 text-white"
                   >
-                    {["All activity", "Watched", "Started", "Completed"].map((item) => (
+                    {ACTIVITY_TYPES.map((item) => (
                       <option key={item}>{item}</option>
                     ))}
                   </select>
                 </label>
               </div>
               <div className="space-y-4">
-                {feed.map((item) => {
-                  const person = mockPeople.find((candidate) => candidate.id === item.person);
-                  const show = previewCatalog[item.show];
-                  if (!person || !show) return null;
-                  const liked = social.liked.includes(item.id);
+                {visibleFeed.map((item) => {
+                  const like = likes[item.id] ?? { liked: item.liked, count: item.likeCount };
                   return (
                     <article key={item.id} className="rounded-xl border border-white/10 bg-surface p-5 md:p-6">
-                      <Link href={`/profile/${person.id}`} className="focus-ring mb-3 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-blush">
-                        View {person.name.split(" ")[0]}’s profile
-                        <Icon name="arrow" className="h-4 w-4" />
-                      </Link>
                       <div className="flex items-center gap-3">
-                        <FriendAvatar person={person} />
+                        <FriendAvatar person={item.person} />
                         <div className="min-w-0 flex-1">
                           <h3 className="text-sm font-semibold">
-                            {person.name}{" "}
-                            <span className="font-normal text-zinc-300">
-                              {item.action === "watched"
-                                ? `watched episode ${item.episode}`
-                                : item.action === "completed"
-                                  ? "completed an anime"
-                                  : "started a new anime"}
-                            </span>
+                            <Link href={`/profile/${item.person.handle}`} className="focus-ring rounded hover:underline">
+                              {item.person.displayName}
+                            </Link>{" "}
+                            <span className="font-normal text-zinc-300">{activityText(item)}</span>
                           </h3>
-                          <time dateTime={new Date(now - item.minutes * 60000).toISOString()} className="mt-1 block text-xs text-zinc-300">
-                            {item.minutes < 60 ? `${item.minutes}m` : `${Math.floor(item.minutes / 60)}h`} ago · Sample activity
+                          <time dateTime={item.createdAt} className="mt-1 block text-xs text-zinc-300" suppressHydrationWarning>
+                            {timeAgo(item.createdAt, now)}
                           </time>
                         </div>
                       </div>
                       <Link
-                        href={`/anime/${show.id}`}
+                        href={`/anime/${item.anime.id}`}
                         className="focus-ring mt-5 flex w-full min-w-0 items-center gap-4 rounded-lg border border-white/10 bg-canvas p-3 text-left hover:border-white/30"
                       >
-                        <Poster show={show} sizes="80px" className="h-28 w-20 shrink-0 rounded-md" />
+                        <Poster show={item.anime} sizes="80px" className="h-28 w-20 shrink-0 rounded-md" />
                         <div className="min-w-0">
                           <span className="text-xs font-semibold tracking-wider text-crimson-soft">
-                            {item.action === "completed" ? "COMPLETED" : `EPISODE ${padEpisode(item.episode)}`}
+                            {item.kind === "completed" ? "COMPLETED" : item.episode ? `EPISODE ${padEpisode(item.episode)}` : "STARTED"}
                           </span>
-                          <h4 className="mt-2 text-base font-bold">{show.title}</h4>
+                          <h4 className="mt-2 text-base font-bold">{item.anime.title}</h4>
                           <p className="mt-2 text-sm text-zinc-300">
-                            {show.year} · {show.genre}
+                            {item.anime.year} · {item.anime.genre}
                           </p>
                         </div>
                         <Icon name="chevron" className="ml-auto hidden h-5 w-5 sm:block" />
                       </Link>
-                      <p className="mt-4 text-sm leading-6 text-zinc-300">“{item.note}”</p>
+                      {item.note && <p className="mt-4 text-sm leading-6 text-zinc-300">“{item.note}”</p>}
                       <button
-                        aria-pressed={liked}
-                        aria-label={`${liked ? "Unlike" : "Like"} ${person.name}'s update`}
-                        onClick={() =>
-                          setSocial((previous) => ({
-                            ...previous,
-                            liked: liked ? previous.liked.filter((id) => id !== item.id) : [...previous.liked, item.id],
-                          }))
-                        }
-                        className={`focus-ring mt-3 flex min-h-11 items-center gap-2 rounded-md px-2 text-sm ${liked ? "text-crimson-soft" : "text-zinc-300"}`}
+                        aria-pressed={like.liked}
+                        aria-label={`${like.liked ? "Unlike" : "Like"} ${item.person.displayName}'s update`}
+                        onClick={() => toggleLike(item.id, like.liked, like.count)}
+                        className={`focus-ring mt-3 flex min-h-11 items-center gap-2 rounded-md px-2 text-sm ${like.liked ? "text-crimson-soft" : "text-zinc-300"}`}
                       >
                         <span aria-hidden="true" className="text-xl">
-                          {liked ? "♥" : "♡"}
+                          {like.liked ? "♥" : "♡"}
                         </span>
-                        {item.likes + (liked ? 1 : 0)}
-                        <span>{liked ? "Liked" : "Like"}</span>
+                        {like.count}
+                        <span>{like.liked ? "Liked" : "Like"}</span>
                       </button>
                     </article>
                   );
                 })}
-                {!feed.length && (
+                {!visibleFeed.length && (
                   <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">
                     <h3 className="text-lg font-semibold">A quiet moment in your world.</h3>
-                    <p className="mt-3 text-sm text-zinc-300">Try another filter or add a demo friend to see their sample activity.</p>
+                    <p className="mt-3 text-sm text-zinc-300">
+                      {friends.length ? "Try another filter, or check back after your friends watch something." : "Add friends to see what they’re watching."}
+                    </p>
                     <button
                       onClick={() => {
-                        setFriend("all");
+                        setFriendFilter("all");
                         setActivityType("All activity");
-                        switchTab("Find friends");
+                        setTab("Find friends");
                       }}
                       className={`mt-5 ${button}`}
                     >
@@ -282,32 +308,33 @@ export function FriendsView() {
                   Your circle <span className="ml-1 text-sm font-normal text-zinc-300">{friends.length}</span>
                 </h2>
                 <button
-                  aria-pressed={friend === "all"}
-                  onClick={() => setFriend("all")}
-                  className={`focus-ring mt-4 min-h-11 w-full rounded-md px-3 text-left text-sm ${friend === "all" ? "bg-white/10" : "text-zinc-300"}`}
+                  aria-pressed={friendFilter === "all"}
+                  onClick={() => setFriendFilter("all")}
+                  className={`focus-ring mt-4 min-h-11 w-full rounded-md px-3 text-left text-sm ${friendFilter === "all" ? "bg-white/10" : "text-zinc-300"}`}
                 >
                   Everyone’s activity
                 </button>
-                {friends.map((person) => (
+                {friends.map(({ person }) => (
                   <button
                     key={person.id}
-                    aria-pressed={friend === person.id}
-                    onClick={() => setFriend(person.id)}
-                    className={`focus-ring mt-2 flex min-h-14 w-full items-center gap-3 rounded-lg p-2 text-left ${friend === person.id ? "bg-white/10" : "hover:bg-white/5"}`}
+                    aria-pressed={friendFilter === person.id}
+                    onClick={() => setFriendFilter(person.id)}
+                    className={`focus-ring mt-2 flex min-h-14 w-full items-center gap-3 rounded-lg p-2 text-left ${friendFilter === person.id ? "bg-white/10" : "hover:bg-white/5"}`}
                   >
                     <FriendAvatar person={person} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{person.name}</span>
+                      <span className="block text-sm font-semibold">{person.displayName}</span>
                       <span className="block text-xs text-zinc-300">@{person.handle}</span>
                     </span>
                   </button>
                 ))}
+                {!friends.length && <p className="mt-3 text-sm text-zinc-300">No friends yet.</p>}
               </section>
               <section className="rounded-xl border border-crimson-soft/20 bg-gradient-to-br from-wine to-surface p-5">
                 <p className="text-xs font-bold tracking-widest text-blush">A BIGGER WORLD AWAITS</p>
                 <h2 className="mt-3 text-lg font-bold">Different tastes. Great discoveries.</h2>
-                <p className="mt-3 text-sm leading-6 text-zinc-300">Meet the rest of our fictional community and try sending a request.</p>
-                <button onClick={() => switchTab("Find friends")} className={`mt-4 flex items-center gap-2 ${button}`}>
+                <p className="mt-3 text-sm leading-6 text-zinc-300">Find people on Yoru by name or username.</p>
+                <button onClick={() => setTab("Find friends")} className={`mt-4 flex items-center gap-2 ${button}`}>
                   Explore people
                   <Icon name="arrow" className="h-4 w-4" />
                 </button>
@@ -318,63 +345,51 @@ export function FriendsView() {
           <section>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <h2 className="text-xl font-bold">
-                {tab === "Find friends" ? "New stories start with new people." : tab === "Requests" ? "Your invitations" : "Your anime circle"}
+                {tab === "Find friends" ? (results && results.query === query ? "Search results" : "New on Yoru") : tab === "Requests" ? "Your invitations" : "Your anime circle"}
               </h2>
-              <label className="flex w-full items-center gap-3 rounded-md border border-white/25 bg-surface px-3 focus-within:ring-2 focus-within:ring-crimson-soft sm:w-80">
-                <Icon name="search" />
-                <input
-                  aria-label="Search demo people"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search name or username"
-                  className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"
-                />
-              </label>
+              {tab === "Find friends" && (
+                <label className="flex w-full items-center gap-3 rounded-md border border-white/25 bg-surface px-3 focus-within:ring-2 focus-within:ring-crimson-soft sm:w-80">
+                  <Icon name="search" />
+                  <input
+                    aria-label="Search people"
+                    value={query}
+                    onChange={(event) => onSearch(event.target.value)}
+                    placeholder="Search name or username"
+                    className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"
+                  />
+                </label>
+              )}
             </div>
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {people.map((person) => {
-                const favorite = previewCatalog[person.show];
-                return (
-                  <article key={person.id} className="min-w-0 rounded-xl border border-white/10 bg-surface p-6">
-                    <div className="flex items-center gap-3">
-                      <FriendAvatar person={person} />
-                      <div className="min-w-0">
-                        <h3 className="text-base font-bold">{person.name}</h3>
-                        <p className="mt-1 text-xs text-zinc-300">@{person.handle}</p>
-                      </div>
+              {peopleForTab.map((person) => (
+                <article key={person.id} className="min-w-0 rounded-xl border border-white/10 bg-surface p-6">
+                  <div className="flex items-center gap-3">
+                    <FriendAvatar person={person} />
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold">{person.displayName}</h3>
+                      <p className="mt-1 text-xs text-zinc-300">@{person.handle}</p>
                     </div>
-                    <p className="mt-5 min-h-12 text-sm leading-6 text-zinc-300">{person.bio}</p>
-                    <span className="mt-2 inline-block rounded-full border border-white/15 px-3 py-1 text-xs text-zinc-300">{person.genre} fan</span>
-                    <Link href={`/anime/${favorite.id}`} className="focus-ring mt-5 flex min-h-14 w-full items-center gap-2 rounded-md bg-white/5 p-3 text-left text-sm">
-                      <Icon name="play" className="h-4 w-4 text-crimson-soft" />
-                      <span className="min-w-0">
-                        <span className="block text-xs text-zinc-300">Sample favorite</span>
-                        {favorite.title}
-                      </span>
-                    </Link>
-                    <p className="mb-3 mt-5 text-xs text-zinc-300">
-                      {social.incoming.includes(person.id)
-                        ? "Incoming request"
-                        : social.pending.includes(person.id)
-                          ? "Outgoing request · Awaiting response (demo)"
-                          : social.friends.includes(person.id)
-                            ? "In your circle"
-                            : "Suggested demo member"}
-                    </p>
-                    <div className="flex flex-wrap gap-2">{personActions(person)}</div>
-                  </article>
-                );
-              })}
+                  </div>
+                  <p className="mt-5 min-h-12 text-sm leading-6 text-zinc-300">{person.status || person.bio || "No status yet."}</p>
+                  {person.favoriteGenre && (
+                    <span className="mt-2 inline-block rounded-full border border-white/15 px-3 py-1 text-xs text-zinc-300">{person.favoriteGenre} fan</span>
+                  )}
+                  <p className="mb-3 mt-5 text-xs text-zinc-300">{statusLine(person)}</p>
+                  <div className="flex flex-wrap gap-2">{personActions(person)}</div>
+                </article>
+              ))}
             </div>
-            {!people.length && (
+            {!peopleForTab.length && (
               <div className="rounded-xl border border-dashed border-white/20 p-12 text-center">
                 <h3 className="text-lg font-semibold">Nothing here just yet.</h3>
                 <p className="mt-3 text-sm text-zinc-300">
-                  {search
-                    ? "Try a different name or username."
+                  {tab === "Find friends"
+                    ? query.trim().length >= 2
+                      ? "No one matches that name or username."
+                      : "No one else is on Yoru yet. Invite a friend to join."
                     : tab === "Requests"
-                      ? "You’re all caught up on demo requests."
-                      : "Explore another tab to find your people."}
+                      ? "You’re all caught up on requests."
+                      : "Find people in the Find friends tab."}
                 </p>
               </div>
             )}
@@ -384,11 +399,8 @@ export function FriendsView() {
 
       <Link href="/profile/me" className={`mt-8 inline-flex items-center gap-2 ${button}`}>
         <Icon name="user" className="h-4 w-4" />
-        View your demo profile
+        View your profile
       </Link>
-      <p className="mt-10 border-t border-white/10 pt-5 text-sm leading-6 text-zinc-300">
-        Mock social experience. Requests, friendships, and likes are saved only in this browser. No real users are contacted, and sample watch activity is not synced with AniList.
-      </p>
     </>
   );
 }
