@@ -5,7 +5,8 @@ import { Breadcrumbs } from "@/features/anime/breadcrumbs";
 import { DetailSkeleton } from "@/features/anime/detail-skeleton";
 import { EpisodeList } from "@/features/anime/episode-list";
 import { loadAnimeOr404 } from "@/features/anime/load-anime";
-import { PlayerTemplate } from "@/features/playback/player-template";
+import { getEmbedSources } from "@/config/embeds";
+import { EmbedPlayer } from "@/features/playback/embed-player";
 import { getAnimeDetail } from "@/lib/anilist/service";
 import { padEpisode } from "@/lib/utils/format";
 
@@ -40,7 +41,7 @@ async function WatchView({ params }: Pick<Props, "params">) {
       <Breadcrumbs id={anime.id} title={anime.title} episode={episode} />
       <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0">
-          <PlayerTemplate />
+          <EmbedPlayer key={`${anime.id}-${episode}`} sources={getEmbedSources(anime.id, episode)} title={`${anime.title} · Episode ${episode}`} />
           <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="mb-2 text-xs font-semibold tracking-widest text-crimson-soft">EPISODE {padEpisode(episode)}</p>

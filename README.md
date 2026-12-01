@@ -38,3 +38,10 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ## Database
 
 User data (profiles, friends, library tracking, activity, achievements) lives in Supabase Postgres, with Clerk as the identity provider. The schema is in `supabase/migrations/`. Setup, table reference and access rules are in [docs/architecture/database.md](docs/architecture/database.md). Sign-in flows and protected routes are in [docs/architecture/authentication.md](docs/architecture/authentication.md). Copy `.env.example` to `.env.local` and fill in the Clerk and Supabase keys.
+
+
+## Tests
+
+```bash
+npm test   # unit tests (Vitest)
+```

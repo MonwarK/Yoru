@@ -14,7 +14,15 @@ export function AnimeHero({ anime }: { anime: AnimeDetail }) {
     <section className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-elevated">
       {anime.bannerImage && (
         <div className="absolute inset-0 -z-20">
-          <FallbackImage src={anime.bannerImage} alt="" fill preload sizes="(min-width: 1400px) 1320px, 100vw" className="object-cover" fallback={null} />
+          <FallbackImage
+            src={anime.bannerImage}
+            alt=""
+            fill
+            preload
+            sizes="(min-width: 1400px) 1320px, 100vw"
+            className="object-cover"
+            fallback={null}
+          />
         </div>
       )}
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#111218] via-[#111218]/90 to-[#111218]/50" />
@@ -29,29 +37,42 @@ export function AnimeHero({ anime }: { anime: AnimeDetail }) {
           <p className="text-xs font-semibold tracking-[0.2em] text-crimson-soft">
             {readable(anime.status)} · {anime.format || "ANIME"}
           </p>
-          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">{anime.title}</h1>
+          <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">
+            {anime.title}
+          </h1>
           {altTitle && <p className="mt-3 text-sm text-zinc-300">{altTitle}</p>}
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-300">
             <span className="font-semibold text-gold">
-              ★ {anime.averageScore ? `${anime.averageScore}% AniList score` : "Not yet scored"}
+              ★{" "}
+              {anime.averageScore
+                ? `${anime.averageScore}% AniList score`
+                : "Not yet scored"}
             </span>
             <span>
               {readable(anime.season)} {anime.year}
             </span>
-            <span>{anime.episodes ? `${anime.episodes} episodes` : "Episodes TBA"}</span>
+            <span>
+              {anime.episodes ? `${anime.episodes} episodes` : "Episodes TBA"}
+            </span>
             {anime.duration && <span>{anime.duration} min</span>}
           </div>
           <ul className="mt-5 flex flex-wrap gap-2">
             {anime.genres.map((genre) => (
-              <li key={genre} className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs">
+              <li
+                key={genre}
+                className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs"
+              >
                 {genre}
               </li>
             ))}
           </ul>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href={`/watch/${anime.id}/1`} className="focus-ring flex min-h-12 items-center gap-3 rounded-md bg-crimson-deep px-5 text-sm font-semibold hover:bg-crimson-deeper">
+            <Link
+              href={`/watch/${anime.id}/1`}
+              className="focus-ring flex min-h-12 items-center gap-3 rounded-md bg-crimson-deep px-5 text-sm font-semibold hover:bg-crimson-deeper"
+            >
               <Icon name="play" />
-              Open player template
+              Watch Now
             </Link>
             <WatchlistHeroButton show={summarize(anime)} />
           </div>
