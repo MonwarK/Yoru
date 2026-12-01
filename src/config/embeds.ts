@@ -6,7 +6,12 @@
  * Blender Foundation's official uploads of its open movies (CC BY), via
  * YouTube's privacy-enhanced embed domain, and are the same for every episode.
  */
-export type EmbedSource = { id: string; label: string; url: string };
+export type EmbedSource = {
+  id: string;
+  label: string;
+  url: string;
+  sandbox?: boolean;
+};
 
 export function getEmbedSources(
   animeId: number,
@@ -14,14 +19,15 @@ export function getEmbedSources(
 ): EmbedSource[] {
   return [
     {
-      id: "animeembed",
-      label: "AnimeEmbed",
-      url: `https://animeembed.com/embed/ani/${animeId}/${episode}`,
-    },
-    {
       id: "vidrift",
       label: "VidRift",
       url: `https://embed.vidrift.net/embed/anilist/${animeId}/${episode}`,
+      sandbox: true,
+    },
+    {
+      id: "animeembed",
+      label: "AnimeEmbed",
+      url: `https://animeembed.com/embed/ani/${animeId}/${episode}`,
     },
   ];
 }

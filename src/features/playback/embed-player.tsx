@@ -128,7 +128,20 @@ function EmbedFrame({
     };
   }, [url]);
 
-  return (
+  return frame.current?.sandbox ? (
+    <iframe
+      ref={frame}
+      title={title}
+      className="absolute inset-0 h-full w-full"
+      sandbox="allow-scripts allow-same-origin allow-forms"
+      allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      onLoad={(event) => {
+        if (event.currentTarget.src !== "about:blank") onLoaded(url);
+      }}
+    />
+  ) : (
     <iframe
       ref={frame}
       title={title}
