@@ -8,6 +8,7 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { updateStatusAction } from "@/features/authentication/profile-actions";
 import { setEpisodeWatched } from "@/features/library/library-actions";
+import { AvatarEditor } from "./avatar-editor";
 import { FriendAvatar } from "./friend-avatar";
 import { initialsOf } from "./person";
 import type { ActivityItem, ProfileView } from "./profile-data";
@@ -43,7 +44,7 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
 
   const stats = computeProfileStats(library);
   const unlocked = achievements.filter((item) => item.current >= item.goal).length;
-  const person = { color: profile.avatar_color, initials: initialsOf(profile.display_name) };
+  const person = { color: profile.avatar_color, initials: initialsOf(profile.display_name), avatarUrl: profile.avatar_url };
   const continueList = own ? keepWatching(library) : [];
   const completed = recentlyCompleted(library);
   const hiddenFromViewer = !own && profile.activity_visibility !== "public" && library.length === 0 && activities.length === 0;
@@ -81,13 +82,11 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
           </span>
         </div>
         <div className="relative px-6 pb-7 md:px-9">
-          <div
-            aria-hidden="true"
-            className="-mt-8 mb-5 flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface text-2xl font-extrabold"
-            style={{ backgroundColor: person.color }}
-          >
-            {person.initials}
-          </div>
+          {own ? (
+            <AvatarEditor person={person} onNotice={setNotice} />
+          ) : (
+            <FriendAvatar person={person} className="-mt-8 mb-5 h-20 w-20 rounded-2xl border-4 border-surface text-2xl font-extrabold" sizes="80px" />
+          )}
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div>
               <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-crimson-soft">{own ? "YOUR ANIME JOURNEY" : "A LITTLE CORNER OF YORU"}</p>

@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toPersonCard, type PersonCard } from "./person";
 import type { ActivityItem } from "./profile-data";
 
-export const PERSON_FIELDS = "id, handle, display_name, bio, status, avatar_color, favorite_genre";
+export const PERSON_FIELDS = "id, handle, display_name, bio, status, avatar_color, avatar_url, favorite_genre";
 
 export type Relation = { friendshipId: string; person: PersonCard; since: string };
 type FriendshipRow = { id: string; requester_id: string; addressee_id: string; status: "pending" | "accepted"; created_at: string; responded_at: string | null };

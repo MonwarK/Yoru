@@ -1,5 +1,7 @@
 /** Shared display helpers for people and activity (no server or client APIs). */
 
+import { safeAvatarUrl } from "./avatar";
+
 export type PersonCard = {
   id: string;
   handle: string;
@@ -8,6 +10,8 @@ export type PersonCard = {
   status: string;
   color: string;
   initials: string;
+  /** Profile picture URL (already checked with `safeAvatarUrl`), or null for initials. */
+  avatarUrl: string | null;
   favoriteGenre: string | null;
 };
 
@@ -23,6 +27,7 @@ export function toPersonCard(row: {
   bio: string;
   status: string;
   avatar_color: string;
+  avatar_url: string | null;
   favorite_genre: string | null;
 }): PersonCard {
   return {
@@ -33,6 +38,7 @@ export function toPersonCard(row: {
     status: row.status,
     color: row.avatar_color,
     initials: initialsOf(row.display_name),
+    avatarUrl: safeAvatarUrl(row.avatar_url),
     favoriteGenre: row.favorite_genre,
   };
 }

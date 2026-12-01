@@ -4,6 +4,7 @@ import type { Profile } from "@/features/authentication/profile";
 import { fromAnimeRow } from "@/features/library/anime-rows";
 import type { AnimeSummary } from "@/lib/anilist/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { safeAvatarUrl } from "./avatar";
 import type { LibraryItem } from "./profile-stats";
 
 export type ActivityItem = {
@@ -27,7 +28,7 @@ export type AchievementItem = {
 };
 
 export type ProfileView = {
-  profile: Pick<Profile, "id" | "handle" | "display_name" | "bio" | "status" | "avatar_color" | "favorite_genre" | "activity_visibility">;
+  profile: Pick<Profile, "id" | "handle" | "display_name" | "bio" | "status" | "avatar_color" | "avatar_url" | "favorite_genre" | "activity_visibility">;
   library: LibraryItem[];
   activities: ActivityItem[];
   achievements: AchievementItem[];
@@ -76,6 +77,7 @@ export async function loadProfileView(profile: Profile): Promise<ProfileView> {
       bio: profile.bio,
       status: profile.status,
       avatar_color: profile.avatar_color,
+      avatar_url: safeAvatarUrl(profile.avatar_url),
       favorite_genre: profile.favorite_genre,
       activity_visibility: profile.activity_visibility,
     },

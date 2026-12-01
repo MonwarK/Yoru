@@ -8,6 +8,7 @@ Migrations live in [`supabase/migrations/`](../../supabase/migrations/) and are 
 | `20261201135855_anime_library_tracking` | `anime` (AniList cache), `library_entries`, `episode_progress` |
 | `20261201135909_activity_feed` | `activities`, `activity_likes`, and the trigger that writes activity |
 | `20261201135924_achievements` | `achievements`, `user_achievements`, and the `achievement_progress()` RPC |
+| `20261201201451_avatar_storage` | Public `avatars` Storage bucket and its policies; tightens `profiles.avatar_url` |
 
 ## Identity: Clerk, not Supabase Auth
 
@@ -22,7 +23,7 @@ Users sign in with Clerk. Supabase trusts Clerk session tokens through its **thi
 
 | Table | Purpose | Who can read | Who can write |
 | --- | --- | --- | --- |
-| `profiles` | Name, handle, bio, status, avatar colour, favourite genre, two visibility settings | Per `profile_visibility`, plus the other side of a friend request | Owner (limited columns) |
+| `profiles` | Name, handle, bio, status, avatar colour, profile picture URL, favourite genre, two visibility settings | Per `profile_visibility`, plus the other side of a friend request | Owner (limited columns) |
 | `user_preferences` | Playback and display settings. Created automatically with the profile | Owner | Owner |
 | `friendships` | One row per pair: `pending` = request, `accepted` = friends | Both sides | Insert: the sender. Accept: only the recipient. Delete (decline/cancel/unfriend): either side |
 | `user_blocks` | Blocks. Blocking deletes any friendship or request | Blocker | Blocker |
@@ -49,6 +50,14 @@ Users sign in with Clerk. Supabase trusts Clerk session tokens through its **thi
 - **Library consistency.** Progress cannot exceed the title's known episode count. `completed` sets progress to the total. `started_at` and `completed_at` fill themselves in.
 - **Achievements.** Recalculated after every library change, so a correction can re-lock one. `achievement_progress(target)` returns current/goal for every achievement, or no rows if the target's activity is hidden from you.
 - **Like counts** are kept in step by trigger.
+
+## Profile pictures (Storage)
+
+Pictures live in the public `avatars` bucket at `<clerk user id>/<uuid>.<ext>` (PNG, JPEG or WebP, at most 1.5 MB). The browser crops and resizes them to 512 px before upload.
+
+- **Reading:** anyone with the URL (public bucket). They appear on profiles and in friends lists, so treat them as public even when a profile is `friends` or `private`.
+- **Writing:** the upload server action runs as the user. Storage policies let a user list, upload and delete files only in their own folder. The action checks the file type from its bytes, saves the public URL to `profiles.avatar_url`, and deletes the user's older files.
+- **`avatar_url` check:** it must be `https://` and contain `/storage/v1/object/public/avatars/<own id>/`. The host isn't checked in SQL; the app renders only URLs that start with `NEXT_PUBLIC_SUPABASE_URL` (`safeAvatarUrl` in `src/features/social/avatar.ts`).
 
 ## Writing anime metadata
 
