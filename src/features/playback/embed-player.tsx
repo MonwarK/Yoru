@@ -16,10 +16,12 @@ function isSafeEmbedUrl(raw: string) {
 }
 
 /**
- * Embedded video player with a source switcher. The iframe is sandboxed:
- * scripts and fullscreen are allowed, popups, new windows, redirects of the
- * page, downloads and forms are not (this blocks pop-under ads and hijacks).
- * Falls back to the design's player template when no valid source exists.
+ * Embedded video player with a server switcher. Falls back to the design's
+ * player template when no valid source exists.
+ *
+ * Note: the iframe has no `sandbox` attribute, so embedded pages can open
+ * popups and navigate the tab. Adding
+ * sandbox="allow-scripts allow-same-origin allow-presentation" blocks that.
  */
 export function EmbedPlayer({
   sources,
@@ -87,12 +89,19 @@ export function EmbedPlayer({
   );
 }
 
+/** Every embed frame currently mounted (including ones on hidden, cached pages). */
+const liveFrames = new Set<HTMLIFrameElement>();
+
 /**
- * The iframe, loaded only while the page is active. Next.js keeps pages you
- * navigate away from alive in a hidden React <Activity> (Cache Components),
- * which would leave the video playing in the background. React cleans up
- * effects when a page is hidden, so the frame is blanked then and reloaded
- * when the page is shown again.
+ * The iframe, loaded only while it's the active player. Next.js keeps pages
+ * you navigate away from (e.g. the previous episode) alive but hidden, which
+ * would leave their video playing. Two safeguards:
+ *
+ * 1. Only one embed plays at a time: a frame that loads blanks every other one.
+ * 2. When a frame's page is hidden or unmounted, React cleans up its effect,
+ *    which blanks it too. Returning to the page reloads it.
+ *
+ * The address is set here, not as a `src` prop, so the frame loads once.
  */
 function EmbedFrame({
   url,
@@ -108,21 +117,28 @@ function EmbedFrame({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
+    for (const other of liveFrames) {
+      if (other !== element) other.src = "about:blank";
+    }
+    liveFrames.add(element);
     element.src = url;
     return () => {
+      liveFrames.delete(element);
       element.src = "about:blank";
     };
   }, [url]);
 
   return (
     <iframe
-      src={url}
+      ref={frame}
       title={title}
       className="absolute inset-0 h-full w-full"
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
-      onLoad={() => onLoaded(url)}
+      onLoad={(event) => {
+        if (event.currentTarget.src !== "about:blank") onLoaded(url);
+      }}
     />
   );
 }
