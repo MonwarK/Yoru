@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Yoru design tokens, taken from the Figma design library
+ * (see /design for the rendered palette and type scale).
+ */
+@theme {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #0d0e12;
+  --color-surface: #15161d;
+  --color-elevated: #191a20;
+  --color-pill: #25262e;
+  --color-pill-hover: #32333d;
+
+  --color-crimson: #ec454d;
+  --color-crimson-deep: #b92e38;
+  --color-crimson-deeper: #a42630;
+  --color-crimson-soft: #ff858c;
+  --color-blush: #ffb4b8;
+  --color-wine: #29171e;
+
+  --color-sage: #d9efb1;
+  --color-sage-ink: #26341b;
+  --color-gold: #e8c97c;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Shared keyboard focus treatment for every interactive element. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-crimson-soft);
+    outline-offset: 2px;
   }
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: #fff;
+}
+
+::selection {
+  background: var(--color-crimson-deep);
 }
