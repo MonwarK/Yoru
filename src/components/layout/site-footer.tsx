@@ -1,6 +1,4 @@
 import { cacheLife } from "next/cache";
-import Link from "next/link";
-import { Icon } from "@/components/ui/icon";
 import { Wordmark } from "./wordmark";
 
 async function CurrentYear() {
@@ -17,13 +15,6 @@ export function SiteFooter() {
           <Wordmark />
           <span>A little escape. An endless world.</span>
         </div>
-        <Link
-          href="/design"
-          className="focus-ring flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-zinc-300 hover:bg-white/10 hover:text-white"
-        >
-          Design components
-          <Icon name="arrow" className="h-4 w-4" />
-        </Link>
         <p className="text-xs">
           © <CurrentYear /> Yoru · Anime discovery demo. No streaming rights implied.
         </p>

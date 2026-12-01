@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { Poster } from "@/components/anime/poster";
 import { FallbackImage } from "@/components/ui/fallback-image";
-import { Icon } from "@/components/ui/icon";
+import { ResumeButton, ResumeButtonFallback } from "@/features/library/resume-button";
 import { WatchlistHeroButton } from "@/features/library/watchlist-toggle";
 import { summarize } from "@/lib/anilist/mappers";
 import type { AnimeDetail } from "@/lib/anilist/types";
@@ -67,13 +67,9 @@ export function AnimeHero({ anime }: { anime: AnimeDetail }) {
             ))}
           </ul>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              href={`/watch/${anime.id}/1`}
-              className="focus-ring flex min-h-12 items-center gap-3 rounded-md bg-crimson-deep px-5 text-sm font-semibold hover:bg-crimson-deeper"
-            >
-              <Icon name="play" />
-              Watch Now
-            </Link>
+            <Suspense fallback={<ResumeButtonFallback animeId={anime.id} />}>
+              <ResumeButton anime={anime} />
+            </Suspense>
             <WatchlistHeroButton show={summarize(anime)} />
           </div>
         </div>
