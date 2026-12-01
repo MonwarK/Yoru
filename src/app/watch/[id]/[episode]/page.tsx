@@ -8,6 +8,7 @@ import { TrackedEpisodeList } from "@/features/anime/tracked-episode-list";
 import { loadAnimeOr404 } from "@/features/anime/load-anime";
 import { getProgress } from "@/features/library/library-server";
 import { MarkWatchedButton } from "@/features/library/mark-watched-button";
+import { NextEpisodeLink } from "@/features/library/next-episode-link";
 import { getEmbedSources } from "@/config/embeds";
 import { EmbedPlayer } from "@/features/playback/embed-player";
 import { SignInToWatch } from "@/features/playback/sign-in-to-watch";
@@ -77,9 +78,7 @@ async function WatchView({ params }: Pick<Props, "params">) {
               </span>
             )}
             {count > 0 && episode < count ? (
-              <Link href={`/watch/${anime.id}/${episode + 1}`} className={navLink}>
-                Next episode →
-              </Link>
+              <NextEpisodeLink animeId={anime.id} episode={episode} className={navLink} />
             ) : (
               <span aria-disabled="true" className={navDisabled}>
                 Next episode →
@@ -116,5 +115,5 @@ async function WatchedControl({ animeId, episode }: { animeId: number; episode: 
 async function PlayerGate({ animeId, episode, title }: { animeId: number; episode: number; title: string }) {
   const { userId } = await auth();
   if (!userId) return <SignInToWatch />;
-  return <EmbedPlayer key={`${animeId}-${episode}`} sources={getEmbedSources(animeId, episode)} title={title} />;
+  return <EmbedPlayer key={`${animeId}-${episode}`} animeId={animeId} episode={episode} sources={getEmbedSources(animeId, episode)} title={title} />;
 }

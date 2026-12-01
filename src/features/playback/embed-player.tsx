@@ -1,8 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { EmbedSource } from "@/config/embeds";
+import { useAdvanceEpisode } from "@/features/library/use-advance-episode";
+import { parseEmbedEpisode, type EmbedEpisode } from "./embed-messages";
 import { PlayerTemplate } from "./player-template";
 
 /** Accept only well-formed https URLs without credentials. */
@@ -16,26 +19,66 @@ function isSafeEmbedUrl(raw: string) {
 }
 
 /**
+ * Sandbox for servers marked `sandbox: true`: no pop-ups, no redirecting the
+ * tab, no alert spam. `allow-same-origin` is safe because embeds are on other
+ * origins; it lets the player use its own cookies and storage.
+ */
+const SANDBOX = "allow-scripts allow-same-origin allow-forms";
+
+/**
+ * The server picked last, kept across episodes so following the player to the
+ * next episode (or using the page's episode links) doesn't reset it.
+ * Module state: lasts until a full page reload.
+ */
+const serverMemory = new Map<"preferred", string>();
+
+/**
  * Embedded video player with a server switcher. Falls back to the design's
  * player template when no valid source exists.
  *
- * Note: the iframe has no `sandbox` attribute, so embedded pages can open
- * popups and navigate the tab. Adding
- * sandbox="allow-scripts allow-same-origin allow-presentation" blocks that.
+ * When the player reports (via `postMessage`) a different episode than the
+ * page shows, e.g. after its own "Next episode" button, the page navigates to
+ * that episode so the title, episode list and "Mark as watched" stay in step.
  */
 export function EmbedPlayer({
+  animeId,
+  episode,
   sources,
   title,
 }: {
+  animeId: number;
+  episode: number;
   sources: EmbedSource[];
   title: string;
 }) {
+  const router = useRouter();
+  const advance = useAdvanceEpisode();
   const valid = sources.filter((source) => isSafeEmbedUrl(source.url));
-  const [selectedId, setSelectedId] = useState(valid[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState(
+    () => valid.find((source) => source.id === serverMemory.get("preferred"))?.id ?? valid[0]?.id ?? null,
+  );
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const navigatingTo = useRef<string | null>(null);
   const current = valid.find((source) => source.id === selectedId) ?? valid[0];
 
   if (!current) return <PlayerTemplate />;
+
+  const selectServer = (id: string) => {
+    serverMemory.set("preferred", id);
+    setSelectedId(id);
+  };
+
+  const followPlayer = (target: EmbedEpisode) => {
+    if (target.animeId === animeId && target.episode === episode) return;
+    const href = `/watch/${target.animeId}/${target.episode}`;
+    // Players report several times a second; navigate once.
+    if (navigatingTo.current === href) return;
+    navigatingTo.current = href;
+    // The player's own "Next episode": count the episode just left as watched.
+    const isNext = target.animeId === animeId && target.episode === episode + 1;
+    if (isNext) void advance(animeId, episode, href);
+    else router.push(href);
+  };
 
   return (
     <>
@@ -52,8 +95,10 @@ export function EmbedPlayer({
         <EmbedFrame
           key={current.url}
           url={current.url}
+          sandboxed={current.sandbox === true}
           title={`${title} · ${current.label}`}
           onLoaded={setLoadedUrl}
+          onEpisode={followPlayer}
         />
       </div>
 
@@ -73,7 +118,7 @@ export function EmbedPlayer({
               key={source.id}
               type="button"
               aria-pressed={active}
-              onClick={() => setSelectedId(source.id)}
+              onClick={() => selectServer(source.id)}
               className={`focus-ring min-h-11 rounded-md border px-4 text-sm font-medium ${
                 active
                   ? "border-crimson bg-crimson/15 text-white"
@@ -89,6 +134,24 @@ export function EmbedPlayer({
   );
 }
 
+/**
+ * Whether a message came from the frame or a frame nested inside it (players
+ * often wrap the video in another iframe). Cross-origin windows still expose
+ * `length` and indexed child frames, so this walk is allowed.
+ */
+function isFromFrame(source: MessageEventSource, frame: Window, depth = 2): boolean {
+  if (source === frame) return true;
+  if (depth === 0) return false;
+  try {
+    for (let index = 0; index < frame.length; index++) {
+      if (isFromFrame(source, frame[index], depth - 1)) return true;
+    }
+  } catch {
+    // A frame went away mid-walk; treat as not matched.
+  }
+  return false;
+}
+
 /** Every embed frame currently mounted (including ones on hidden, cached pages). */
 const liveFrames = new Set<HTMLIFrameElement>();
 
@@ -102,17 +165,24 @@ const liveFrames = new Set<HTMLIFrameElement>();
  *    which blanks it too. Returning to the page reloads it.
  *
  * The address is set here, not as a `src` prop, so the frame loads once.
+ * It also reports the episode the player says it's on, accepting messages
+ * only from the embed's own origin and from this frame (or frames inside it).
  */
 function EmbedFrame({
   url,
+  sandboxed,
   title,
   onLoaded,
+  onEpisode,
 }: {
   url: string;
+  sandboxed: boolean;
   title: string;
   onLoaded: (url: string) => void;
+  onEpisode: (target: EmbedEpisode) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const reportEpisode = useEffectEvent(onEpisode);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -128,23 +198,49 @@ function EmbedFrame({
     };
   }, [url]);
 
-  return frame.current?.sandbox ? (
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const origin = new URL(url).origin;
+    const onMessage = (event: MessageEvent) => {
+      const contentWindow = element.contentWindow;
+      if (event.origin !== origin || !event.source || !contentWindow) return;
+      if (!isFromFrame(event.source, contentWindow)) return;
+      const target = parseEmbedEpisode(event.data);
+      if (target) reportEpisode(target);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [url]);
+
+  // TEMPORARY (development only): log what the embed tells this page, to find
+  // out whether other servers' in-player "Next episode" sends a usable message.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const element = frame.current;
+    if (!element) return;
+    let loads = 0;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source === window) return;
+      const fromFrame = event.source === element.contentWindow;
+      console.log(`[embed message] ${fromFrame ? "frame" : "nested/other"} ${event.origin}`, event.data);
+    };
+    const onLoad = () => {
+      if (element.src !== "about:blank") console.log(`[embed load #${++loads}]`, url);
+    };
+    window.addEventListener("message", onMessage);
+    element.addEventListener("load", onLoad);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      element.removeEventListener("load", onLoad);
+    };
+  }, [url]);
+
+  return (
     <iframe
       ref={frame}
       title={title}
-      className="absolute inset-0 h-full w-full"
-      sandbox="allow-scripts allow-same-origin allow-forms"
-      allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-      allowFullScreen
-      referrerPolicy="strict-origin-when-cross-origin"
-      onLoad={(event) => {
-        if (event.currentTarget.src !== "about:blank") onLoaded(url);
-      }}
-    />
-  ) : (
-    <iframe
-      ref={frame}
-      title={title}
+      sandbox={sandboxed ? SANDBOX : undefined}
       className="absolute inset-0 h-full w-full"
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
       allowFullScreen
