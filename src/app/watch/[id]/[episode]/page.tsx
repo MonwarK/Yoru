@@ -10,6 +10,7 @@ import { getProgress } from "@/features/library/library-server";
 import { MarkWatchedButton } from "@/features/library/mark-watched-button";
 import { getEmbedSources } from "@/config/embeds";
 import { EmbedPlayer } from "@/features/playback/embed-player";
+import { SignInToWatch } from "@/features/playback/sign-in-to-watch";
 import { getAnimeDetail } from "@/lib/anilist/service";
 import { padEpisode } from "@/lib/utils/format";
 
@@ -44,7 +45,9 @@ async function WatchView({ params }: Pick<Props, "params">) {
       <Breadcrumbs id={anime.id} title={anime.title} episode={episode} />
       <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0">
-          <EmbedPlayer key={`${anime.id}-${episode}`} sources={getEmbedSources(anime.id, episode)} title={`${anime.title} · Episode ${episode}`} />
+          <Suspense fallback={<div aria-hidden="true" className="aspect-video rounded-xl border border-white/15 bg-[#08090d]" />}>
+            <PlayerGate animeId={anime.id} episode={episode} title={`${anime.title} · Episode ${episode}`} />
+          </Suspense>
           <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="mb-2 text-xs font-semibold tracking-widest text-crimson-soft">EPISODE {padEpisode(episode)}</p>
@@ -107,4 +110,11 @@ async function WatchedControl({ animeId, episode }: { animeId: number; episode: 
   const { userId } = await auth();
   const progress = userId ? await getProgress(userId, animeId).catch(() => 0) : 0;
   return <MarkWatchedButton key={`${animeId}-${episode}`} animeId={animeId} episode={episode} initialProgress={progress} signedIn={Boolean(userId)} />;
+}
+
+/** The player for signed-in users; a sign-in message otherwise (embed links aren't sent to signed-out visitors). */
+async function PlayerGate({ animeId, episode, title }: { animeId: number; episode: number; title: string }) {
+  const { userId } = await auth();
+  if (!userId) return <SignInToWatch />;
+  return <EmbedPlayer key={`${animeId}-${episode}`} sources={getEmbedSources(animeId, episode)} title={title} />;
 }
