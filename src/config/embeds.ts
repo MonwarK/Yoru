@@ -14,29 +14,14 @@ export function getEmbedSources(
 ): EmbedSource[] {
   return [
     {
-      id: "vidrift",
-      label: "VidRift",
-      url: `https://embed.vidrift.net/embed/anilist/${animeId}/${episode}`,
-    },
-    {
-      id: "justplay",
-      label: "JustPlay",
-      url: `https://justplay.boo/embed/?ani=${animeId}&ep=${episode}&lang=sub`,
-    },
-    {
-      id: "aniflow",
-      label: "AniFlow",
-      url: `https://api.aniflow.cc/embed/ani/${animeId}/${episode}/sub`,
-    },
-    {
-      id: "kuroko",
-      label: "Kuroko",
-      url: `https://kuroko.cc/embed/ani/${animeId}/${episode}/sub`,
-    },
-    {
       id: "animeembed",
       label: "AnimeEmbed",
       url: `https://animeembed.com/embed/ani/${animeId}/${episode}`,
+    },
+    {
+      id: "vidrift",
+      label: "VidRift",
+      url: `https://embed.vidrift.net/embed/anilist/${animeId}/${episode}`,
     },
   ];
 }
