@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/features/anime/breadcrumbs";
 import { DetailSkeleton } from "@/features/anime/detail-skeleton";
-import { EpisodeList } from "@/features/anime/episode-list";
+import { TrackedEpisodeList } from "@/features/anime/tracked-episode-list";
 import { loadAnimeOr404 } from "@/features/anime/load-anime";
 import { getProgress } from "@/features/library/library-server";
 import { MarkWatchedButton } from "@/features/library/mark-watched-button";
@@ -91,7 +91,7 @@ async function WatchView({ params }: Pick<Props, "params">) {
           </p>
         </section>
         <aside className="min-w-0 rounded-xl border border-white/10 bg-surface p-5">
-          <EpisodeList
+          <TrackedEpisodeList
             key={episode}
             animeId={anime.id}
             count={count}

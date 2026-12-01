@@ -2,24 +2,27 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Icon } from "@/components/ui/icon";
 import { padEpisode } from "@/lib/utils/format";
 
 const PAGE = 24;
 
-type EpisodeListProps = {
+export type EpisodeListProps = {
   animeId: number;
   count: number;
   hasTotal: boolean;
   isMovie: boolean;
   /** Highlighted episode when rendered beside the player. */
   activeEpisode?: number;
+  /** The signed-in user's progress: episodes 1 to this number are watched. */
+  watchedThrough?: number;
 };
 
 /**
  * Episode labels in pages of 24. AniList provides counts, not an episode
  * catalog, so these are labels linking to the player template.
  */
-export function EpisodeList({ animeId, count, hasTotal, isMovie, activeEpisode }: EpisodeListProps) {
+export function EpisodeList({ animeId, count, hasTotal, isMovie, activeEpisode, watchedThrough = 0 }: EpisodeListProps) {
   const [range, setRange] = useState(() => (activeEpisode ? Math.floor((activeEpisode - 1) / PAGE) : 0));
   const inPlayer = activeEpisode !== undefined;
   const start = range * PAGE;
@@ -35,6 +38,11 @@ export function EpisodeList({ animeId, count, hasTotal, isMovie, activeEpisode }
               ? `${count} ${hasTotal ? "total" : "aired"} · Episode labels only; AniList does not supply a complete episode catalog.`
               : "Episode count has not been announced."}
           </p>
+          {watchedThrough > 0 && (
+            <p className="mt-1 text-sm text-sage">
+              {count ? `${Math.min(watchedThrough, count)} of ${count}` : watchedThrough} watched
+            </p>
+          )}
         </div>
         {count > PAGE && (
           <label className="text-sm text-zinc-300">
@@ -60,16 +68,23 @@ export function EpisodeList({ animeId, count, hasTotal, isMovie, activeEpisode }
         >
           {numbers.map((number) => {
             const active = activeEpisode === number;
+            const watched = number <= watchedThrough;
             return (
               <Link
                 key={number}
                 href={`/watch/${animeId}/${number}`}
                 aria-current={active ? "page" : undefined}
-                className={`focus-ring flex min-h-12 items-center justify-center rounded-md border px-2 text-sm font-medium ${
-                  active ? "border-crimson bg-crimson" : "border-white/15 bg-white/5 hover:border-red-400"
+                className={`focus-ring flex min-h-12 items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-medium ${
+                  active
+                    ? "border-crimson bg-crimson"
+                    : watched
+                      ? "border-sage/40 bg-sage/10 text-sage hover:border-sage"
+                      : "border-white/15 bg-white/5 hover:border-red-400"
                 }`}
               >
+                {watched && <Icon name="check" className="h-3.5 w-3.5 shrink-0" />}
                 EP {padEpisode(number)}
+                {watched && <span className="sr-only">, watched</span>}
               </Link>
             );
           })}

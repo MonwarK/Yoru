@@ -4,7 +4,7 @@ import { AnimeHero } from "@/features/anime/anime-hero";
 import { AnimeInfo, CharactersPanel, OverviewPanel } from "@/features/anime/anime-panels";
 import { Breadcrumbs } from "@/features/anime/breadcrumbs";
 import { DetailSkeleton } from "@/features/anime/detail-skeleton";
-import { EpisodeList } from "@/features/anime/episode-list";
+import { TrackedEpisodeList } from "@/features/anime/tracked-episode-list";
 import { loadAnimeOr404 } from "@/features/anime/load-anime";
 import { TitleTabs } from "@/features/anime/title-tabs";
 import { getAnimeDetail } from "@/lib/anilist/service";
@@ -38,7 +38,7 @@ async function AnimeDetailView({ params }: Pick<Props, "params">) {
           panels={{
             Overview: <OverviewPanel anime={anime} />,
             Episodes: (
-              <EpisodeList
+              <TrackedEpisodeList
                 animeId={anime.id}
                 count={anime.availableEpisodes}
                 hasTotal={anime.hasEpisodeTotal}

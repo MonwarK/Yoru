@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
@@ -24,6 +25,7 @@ export function MarkWatchedButton({
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const openSignIn = useSignInDialog();
+  const router = useRouter();
   const watched = progress >= episode;
 
   const toggle = () => {
@@ -37,8 +39,11 @@ export function MarkWatchedButton({
     setError("");
     startTransition(async () => {
       const result = await setEpisodeWatched(animeId, episode, !watched);
-      if (result.ok) setProgress(result.value.progress);
-      else {
+      if (result.ok) {
+        setProgress(result.value.progress);
+        // Re-render server components so the episode list's watched marks update.
+        router.refresh();
+      } else {
         setProgress(previous);
         setError(result.error);
       }
