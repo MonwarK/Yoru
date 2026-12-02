@@ -10,9 +10,12 @@ import { updateStatusAction } from "@/features/authentication/profile-actions";
 import { setEpisodeWatched } from "@/features/library/library-actions";
 import { AvatarEditor } from "./avatar-editor";
 import { FriendAvatar } from "./friend-avatar";
+import { LoadMoreButton } from "./load-more-button";
 import { initialsOf } from "./person";
 import type { ActivityItem, ProfileView } from "./profile-data";
 import { computeProfileStats, keepWatching, recentlyCompleted, type LibraryItem } from "./profile-stats";
+import { loadProfileActivityPage } from "./social-actions";
+import { usePagedList } from "./use-paged-list";
 
 const TABS = ["Activity", "Anime library", "Achievements"] as const;
 type Tab = (typeof TABS)[number];
@@ -33,7 +36,9 @@ const VISIBILITY_LABEL = { public: "everyone on Yoru", friends: "friends", priva
 /** A real Yoru profile: own (editable) or someone else's (read-only, as RLS allows). */
 export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) {
   const router = useRouter();
-  const { profile, library, activities, achievements } = view;
+  const { profile, library, achievements } = view;
+  const activity = usePagedList(view.activity);
+  const activities = activity.items;
   const [tab, setTab] = useState<Tab>("Activity");
   const [filter, setFilter] = useState<Filter>("All anime");
   const [status, setStatus] = useState(profile.status);
@@ -211,6 +216,12 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
                         {item.likeCount > 0 && <p className="mt-2 text-xs text-zinc-400">♥ {item.likeCount}</p>}
                       </article>
                     ))}
+                    <LoadMoreButton
+                      hasMore={activity.nextCursor !== null}
+                      pending={activity.pending}
+                      error={activity.error}
+                      onClick={() => activity.loadMore((cursor) => loadProfileActivityPage(profile.id, cursor))}
+                    />
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">

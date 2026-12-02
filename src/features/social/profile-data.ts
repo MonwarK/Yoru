@@ -1,9 +1,12 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/features/authentication/profile";
 import { fromAnimeRow } from "@/features/library/anime-rows";
 import type { AnimeSummary } from "@/lib/anilist/types";
+import type { Database } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { ACTIVITY_PAGE_SIZE, afterCursorFilter, toPage, type Page, parseCursor } from "./activity-page";
 import { safeAvatarUrl } from "./avatar";
 import type { LibraryItem } from "./profile-stats";
 
@@ -30,7 +33,8 @@ export type AchievementItem = {
 export type ProfileView = {
   profile: Pick<Profile, "id" | "handle" | "display_name" | "bio" | "status" | "avatar_color" | "avatar_url" | "favorite_genre" | "activity_visibility">;
   library: LibraryItem[];
-  activities: ActivityItem[];
+  /** First page of activity; later pages load with `loadProfileActivityPage`. */
+  activity: Page<ActivityItem>;
   achievements: AchievementItem[];
 };
 
@@ -56,17 +60,11 @@ export async function loadProfileView(profile: Profile): Promise<ProfileView> {
       .select("status, progress, is_favorite, updated_at, completed_at, anime(*)")
       .eq("user_id", profile.id)
       .order("updated_at", { ascending: false }),
-    supabase
-      .from("activities")
-      .select("id, kind, episode, note, like_count, created_at, anime(*)")
-      .eq("user_id", profile.id)
-      .order("created_at", { ascending: false })
-      .limit(30),
+    fetchProfileActivity(supabase, profile.id, null),
     supabase.rpc("achievement_progress", { target: profile.id }),
   ]);
 
   if (libraryResult.error) throw new Error(`Could not load the library: ${libraryResult.error.message}`);
-  if (activityResult.error) throw new Error(`Could not load activity: ${activityResult.error.message}`);
   if (achievementResult.error) throw new Error(`Could not load achievements: ${achievementResult.error.message}`);
 
   return {
@@ -95,7 +93,43 @@ export async function loadProfileView(profile: Profile): Promise<ProfileView> {
           ]
         : [],
     ),
-    activities: activityResult.data.flatMap((row) =>
+    activity: activityResult,
+    achievements: achievementResult.data.map((row) => ({
+      id: row.achievement_id,
+      name: row.name,
+      description: row.description,
+      icon: row.icon,
+      current: row.current,
+      goal: row.goal,
+      unlockedAt: row.unlocked_at,
+    })),
+  };
+}
+
+type Db = SupabaseClient<Database>;
+
+/**
+ * One page of a person's activity, newest first, read as the viewer (RLS
+ * applies their activity visibility). `cursor` is the previous page's
+ * `nextCursor`, or `null` for the first page; a malformed one throws.
+ */
+export async function fetchProfileActivity(supabase: Db, profileId: string, cursor: string | null): Promise<Page<ActivityItem>> {
+  let query = supabase
+    .from("activities")
+    .select("id, kind, episode, note, like_count, created_at, anime(*)")
+    .eq("user_id", profileId);
+  if (cursor !== null) {
+    const after = parseCursor(cursor);
+    if (!after) throw new Error("Invalid activity cursor.");
+    query = query.or(afterCursorFilter(after));
+  }
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(ACTIVITY_PAGE_SIZE + 1);
+  if (error) throw new Error(`Could not load activity: ${error.message}`);
+  return toPage(data, (rows) =>
+    rows.flatMap((row) =>
       row.anime
         ? [
             {
@@ -110,14 +144,5 @@ export async function loadProfileView(profile: Profile): Promise<ProfileView> {
           ]
         : [],
     ),
-    achievements: achievementResult.data.map((row) => ({
-      id: row.achievement_id,
-      name: row.name,
-      description: row.description,
-      icon: row.icon,
-      current: row.current,
-      goal: row.goal,
-      unlockedAt: row.unlocked_at,
-    })),
-  };
+  );
 }

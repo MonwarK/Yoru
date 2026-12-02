@@ -7,14 +7,19 @@ import { Poster } from "@/components/anime/poster";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Icon } from "@/components/ui/icon";
 import { padEpisode } from "@/lib/utils/format";
+import type { ActivityKind } from "./activity-page";
 import { FriendAvatar } from "./friend-avatar";
 import type { FriendsPageData, Relation } from "./friends-data";
+import { LoadMoreButton } from "./load-more-button";
 import { activityText, timeAgo, type PersonCard } from "./person";
-import { acceptFriendRequest, removeFriendship, searchPeople, sendFriendRequest, setActivityLike } from "./social-actions";
+import { acceptFriendRequest, loadFriendFeedPage, removeFriendship, searchPeople, sendFriendRequest, setActivityLike } from "./social-actions";
+import { usePagedList } from "./use-paged-list";
 
 const TABS = ["Activity", "My friends", "Requests", "Find friends"] as const;
 type Tab = (typeof TABS)[number];
 const ACTIVITY_TYPES = ["All activity", "Watched", "Started", "Completed"] as const;
+type ActivityType = (typeof ACTIVITY_TYPES)[number];
+const kindOf = (type: ActivityType): ActivityKind | null => (type === "All activity" ? null : (type.toLowerCase() as ActivityKind));
 const tabId = (tab: string) => `social-tab-${tab.split(" ").join("-")}`;
 
 const button = buttonStyles.outline;
@@ -25,7 +30,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<Tab>("Activity");
   const [friendFilter, setFriendFilter] = useState("all");
-  const [activityType, setActivityType] = useState<(typeof ACTIVITY_TYPES)[number]>("All activity");
+  const [activityType, setActivityType] = useState<ActivityType>("All activity");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -35,6 +40,16 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
   const searchTimer = useRef<number | undefined>(undefined);
 
   const { friends, incoming, outgoing, feed, suggestions } = data;
+  const feedList = usePagedList(feed);
+  const feedQuery = { friendId: friendFilter === "all" ? null : friendFilter, kind: kindOf(activityType) };
+
+  /** Change the feed filters; the server filters, so this reloads the first page. */
+  const changeFilter = (friend: string, type: ActivityType) => {
+    if (friend === friendFilter && type === activityType) return;
+    setFriendFilter(friend);
+    setActivityType(type);
+    feedList.reload(() => loadFriendFeedPage({ cursor: null, friendId: friend === "all" ? null : friend, kind: kindOf(type) }));
+  };
   const relationOf = (id: string) =>
     friends.find((item) => item.person.id === id)
       ? "friend"
@@ -145,9 +160,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
     );
   };
 
-  const visibleFeed = feed.filter(
-    (item) => (friendFilter === "all" || item.person.id === friendFilter) && (activityType === "All activity" || item.kind === activityType.toLowerCase()),
-  );
+  const visibleFeed = feedList.items;
 
   const peopleForTab: PersonCard[] =
     tab === "My friends"
@@ -180,7 +193,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
           [
             [friends.length, "Friends"],
             [incoming.length, "Incoming requests"],
-            [feed.length, "Activity updates"],
+            [feed.total, "Activity updates"],
           ] as const
         ).map(([value, label]) => (
           <div key={label} className="flex items-baseline gap-2">
@@ -221,7 +234,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                   Show
                   <select
                     value={activityType}
-                    onChange={(event) => setActivityType(event.target.value as (typeof ACTIVITY_TYPES)[number])}
+                    onChange={(event) => changeFilter(friendFilter, event.target.value as ActivityType)}
                     className="focus-ring ml-3 min-h-11 rounded-md border border-white/20 bg-elevated px-3 text-white"
                   >
                     {ACTIVITY_TYPES.map((item) => (
@@ -230,7 +243,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                   </select>
                 </label>
               </div>
-              <div className="space-y-4">
+              <div aria-busy={feedList.pending || undefined} className={`space-y-4 ${feedList.pending ? "opacity-60" : ""}`}>
                 {visibleFeed.map((item) => {
                   const like = likes[item.id] ?? { liked: item.liked, count: item.likeCount };
                   return (
@@ -289,8 +302,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                     </p>
                     <button
                       onClick={() => {
-                        setFriendFilter("all");
-                        setActivityType("All activity");
+                        changeFilter("all", "All activity");
                         setTab("Find friends");
                       }}
                       className={`mt-5 ${button}`}
@@ -299,6 +311,12 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                     </button>
                   </div>
                 )}
+                <LoadMoreButton
+                  hasMore={feedList.nextCursor !== null}
+                  pending={feedList.pending}
+                  error={feedList.error}
+                  onClick={() => feedList.loadMore((cursor) => loadFriendFeedPage({ cursor, ...feedQuery }))}
+                />
               </div>
             </section>
 
@@ -309,7 +327,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                 </h2>
                 <button
                   aria-pressed={friendFilter === "all"}
-                  onClick={() => setFriendFilter("all")}
+                  onClick={() => changeFilter("all", activityType)}
                   className={`focus-ring mt-4 min-h-11 w-full rounded-md px-3 text-left text-sm ${friendFilter === "all" ? "bg-white/10" : "text-zinc-300"}`}
                 >
                   Everyone’s activity
@@ -318,7 +336,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                   <button
                     key={person.id}
                     aria-pressed={friendFilter === person.id}
-                    onClick={() => setFriendFilter(person.id)}
+                    onClick={() => changeFilter(person.id, activityType)}
                     className={`focus-ring mt-2 flex min-h-14 w-full items-center gap-3 rounded-lg p-2 text-left ${friendFilter === person.id ? "bg-white/10" : "hover:bg-white/5"}`}
                   >
                     <FriendAvatar person={person} />
