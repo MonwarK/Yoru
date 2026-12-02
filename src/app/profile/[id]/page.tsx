@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { requireProfile } from "@/features/authentication/profile";
-import { findProfileByHandle, loadProfileView } from "@/features/social/profile-data";
-import { UserProfile } from "@/features/social/user-profile";
+import { requireProfile } from "@/features/authentication/profile/profile";
+import { findProfileByHandle, loadProfileView } from "@/features/social/profile/profile-data";
+import { UserProfile } from "@/features/social/profile/user-profile";
 
 type Props = PageProps<"/profile/[id]">;
 

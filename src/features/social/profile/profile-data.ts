@@ -1,24 +1,12 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Profile } from "@/features/authentication/profile";
+import type { Profile } from "@/features/authentication/profile/profile";
 import { fromAnimeRow } from "@/features/library/anime-rows";
-import type { AnimeSummary } from "@/lib/anilist/types";
-import type { Database } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { ACTIVITY_PAGE_SIZE, afterCursorFilter, toPage, type Page, parseCursor } from "./activity-page";
-import { safeAvatarUrl } from "./avatar";
+import type { ActivityItem, Page } from "../activity/activity";
+import { fetchProfileActivity } from "../activity/activity-data";
+import { safeAvatarUrl } from "../avatar/avatar";
 import type { LibraryItem } from "./profile-stats";
-
-export type ActivityItem = {
-  id: string;
-  kind: "started" | "watched" | "completed";
-  episode: number | null;
-  note: string;
-  likeCount: number;
-  createdAt: string;
-  anime: AnimeSummary;
-};
 
 export type AchievementItem = {
   id: string;
@@ -104,45 +92,4 @@ export async function loadProfileView(profile: Profile): Promise<ProfileView> {
       unlockedAt: row.unlocked_at,
     })),
   };
-}
-
-type Db = SupabaseClient<Database>;
-
-/**
- * One page of a person's activity, newest first, read as the viewer (RLS
- * applies their activity visibility). `cursor` is the previous page's
- * `nextCursor`, or `null` for the first page; a malformed one throws.
- */
-export async function fetchProfileActivity(supabase: Db, profileId: string, cursor: string | null): Promise<Page<ActivityItem>> {
-  let query = supabase
-    .from("activities")
-    .select("id, kind, episode, note, like_count, created_at, anime(*)")
-    .eq("user_id", profileId);
-  if (cursor !== null) {
-    const after = parseCursor(cursor);
-    if (!after) throw new Error("Invalid activity cursor.");
-    query = query.or(afterCursorFilter(after));
-  }
-  const { data, error } = await query
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(ACTIVITY_PAGE_SIZE + 1);
-  if (error) throw new Error(`Could not load activity: ${error.message}`);
-  return toPage(data, (rows) =>
-    rows.flatMap((row) =>
-      row.anime
-        ? [
-            {
-              id: row.id,
-              kind: row.kind,
-              episode: row.episode,
-              note: row.note,
-              likeCount: row.like_count,
-              createdAt: row.created_at,
-              anime: fromAnimeRow(row.anime),
-            },
-          ]
-        : [],
-    ),
-  );
 }

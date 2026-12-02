@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { useEffect } from "react";
 
 /** Fallback for unexpected failures, e.g. Supabase unreachable while loading your account data. */
@@ -17,12 +17,10 @@ export default function AppError({ error, retry }: { error: Error & { digest?: s
         Your account data couldn’t be reached just now. Please try again in a moment.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <button onClick={retry} className="focus-ring min-h-11 rounded-md border border-white/25 px-5 text-sm">
-          Try again
-        </button>
-        <Link href="/" className="focus-ring flex min-h-11 items-center rounded-md px-5 text-sm text-zinc-300 hover:bg-white/10">
+        <Button onClick={retry}>Try again</Button>
+        <ButtonLink href="/" variant="quiet">
           Back to Discover
-        </Link>
+        </ButtonLink>
       </div>
     </main>
   );

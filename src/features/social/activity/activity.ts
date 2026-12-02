@@ -1,4 +1,7 @@
-/** Pagination for activity lists (no server or client APIs, so it's testable). */
+/** Activity items and their pagination (no server or client APIs, so it's testable). */
+
+import type { AnimeSummary } from "@/lib/anilist/types";
+import type { PersonCard } from "../person";
 
 /** One page of a newest-first list, with the cursor for the next page (`null` at the end). */
 export type Page<T> = { items: T[]; nextCursor: string | null };
@@ -7,6 +10,20 @@ export const ACTIVITY_PAGE_SIZE = 6;
 
 export const ACTIVITY_KINDS = ["started", "watched", "completed"] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+/** One update in someone's activity (written by the database when they watch). */
+export type ActivityItem = {
+  id: string;
+  kind: ActivityKind;
+  episode: number | null;
+  note: string;
+  likeCount: number;
+  createdAt: string;
+  anime: AnimeSummary;
+};
+
+/** An activity item in the friends feed: who posted it and whether the viewer liked it. */
+export type FeedItem = ActivityItem & { person: PersonCard; liked: boolean };
 
 /**
  * Where the next page starts: the last item's `created_at` (exactly as

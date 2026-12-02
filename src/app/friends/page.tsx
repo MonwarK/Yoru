@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { requireProfile } from "@/features/authentication/profile";
-import { loadFriendsPage } from "@/features/social/friends-data";
-import { FriendsView } from "@/features/social/friends-view";
+import { requireProfile } from "@/features/authentication/profile/profile";
+import { loadFriendsPage } from "@/features/social/friends/friends-data";
+import { FriendsView } from "@/features/social/friends/friends-view";
 
 export const metadata: Metadata = { title: "Friends" };
 

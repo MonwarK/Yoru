@@ -4,25 +4,27 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Poster } from "@/components/anime/poster";
-import { buttonStyles } from "@/components/ui/button-styles";
+import { buttonClass } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { updateStatusAction } from "@/features/authentication/profile-actions";
+import { updateStatusAction } from "@/features/authentication/profile/profile-actions";
 import { setEpisodeWatched } from "@/features/library/library-actions";
-import { AvatarEditor } from "./avatar-editor";
-import { FriendAvatar } from "./friend-avatar";
-import { LoadMoreButton } from "./load-more-button";
-import { initialsOf } from "./person";
-import type { ActivityItem, ProfileView } from "./profile-data";
+import type { ActivityItem } from "../activity/activity";
+import { loadProfileActivityPage } from "../activity/activity-actions";
+import { LoadMoreButton } from "../activity/load-more-button";
+import { usePagedList } from "../activity/use-paged-list";
+import { AvatarEditor } from "../avatar/avatar-editor";
+import { FriendAvatar } from "../avatar/friend-avatar";
+import { initialsOf } from "../person";
+import type { ProfileView } from "./profile-data";
 import { computeProfileStats, keepWatching, recentlyCompleted, type LibraryItem } from "./profile-stats";
-import { loadProfileActivityPage } from "./social-actions";
-import { usePagedList } from "./use-paged-list";
 
 const TABS = ["Activity", "Anime library", "Achievements"] as const;
 type Tab = (typeof TABS)[number];
 const FILTERS = ["All anime", "Watching", "Completed", "Planned"] as const;
 type Filter = (typeof FILTERS)[number];
 const tabId = (tab: string) => `profile-tab-${tab.split(" ").join("-")}`;
-const button = buttonStyles.outline;
+const button = buttonClass();
 const ICONS: readonly IconName[] = ["search", "play", "plus", "arrow", "check", "close", "chevron", "bookmark", "user", "volume"];
 
 function activityText(item: ActivityItem) {
@@ -76,7 +78,7 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
 
   return (
     <>
-      <Link href="/friends" className={`mb-4 inline-flex items-center gap-2 text-zinc-300 ${button}`}>
+      <Link href="/friends" className={buttonClass({ className: "mb-4 text-zinc-300" })}>
         ← Back to friends
       </Link>
 
@@ -163,10 +165,11 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
       </p>
 
       {hiddenFromViewer ? (
-        <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">
-          <h2 className="text-lg font-semibold">{profile.display_name} keeps their watching to {VISIBILITY_LABEL[profile.activity_visibility]}.</h2>
-          <p className="mt-3 text-sm text-zinc-300">Their library, activity and achievements aren’t visible to you.</p>
-        </div>
+        <EmptyState
+          headingLevel="h2"
+          title={`${profile.display_name} keeps their watching to ${VISIBILITY_LABEL[profile.activity_visibility]}.`}
+          description="Their library, activity and achievements aren’t visible to you."
+        />
       ) : (
         <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section className="min-w-0">
@@ -224,12 +227,7 @@ export function UserProfile({ view, own }: { view: ProfileView; own: boolean }) 
                     />
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">
-                    <h3 className="text-lg font-semibold">No activity yet.</h3>
-                    <p className="mt-3 text-sm text-zinc-300">
-                      {own ? "Mark an episode as watched and it shows up here." : "Nothing to show yet."}
-                    </p>
-                  </div>
+                  <EmptyState title="No activity yet." description={own ? "Mark an episode as watched and it shows up here." : "Nothing to show yet."} />
                 )
               ) : tab === "Anime library" ? (
                 <>

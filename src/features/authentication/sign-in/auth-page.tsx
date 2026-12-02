@@ -4,7 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { AuthMode } from "./sign-in-dialog";
-import { safeRedirect } from "./profile-fields";
+import { safeRedirect } from "../profile/profile-fields";
 import { SignInForm } from "./sign-in-form";
 import { SignUpForm } from "./sign-up-form";
 

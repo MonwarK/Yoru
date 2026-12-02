@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { Icon } from "@/components/ui/icon";
 import type { EmbedSource } from "@/config/embeds";
 import { setEpisodeWatched } from "@/features/library/library-actions";
-import { useAdvanceEpisode } from "@/features/library/use-advance-episode";
+import { useAdvanceEpisode } from "@/features/library/progress/use-advance-episode";
 import { hasWatchedMost, parseEmbedPlayback, type EmbedPlayback } from "./embed-messages";
 import { PlayerTemplate } from "./player-template";
 

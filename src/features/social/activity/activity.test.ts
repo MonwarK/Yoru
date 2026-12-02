@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_PAGE_SIZE, afterCursorFilter, encodeCursor, isActivityKind, parseCursor, toPage } from "./activity-page";
+import { ACTIVITY_PAGE_SIZE, afterCursorFilter, encodeCursor, isActivityKind, parseCursor, toPage } from "./activity";
 
 const id = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
 const createdAt = "2026-12-01T13:58:09.123456+00:00";

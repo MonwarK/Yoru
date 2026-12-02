@@ -57,7 +57,7 @@ Pictures live in the public `avatars` bucket at `<clerk user id>/<uuid>.<ext>` (
 
 - **Reading:** anyone with the URL (public bucket). They appear on profiles and in friends lists, so treat them as public even when a profile is `friends` or `private`.
 - **Writing:** the upload server action runs as the user. Storage policies let a user list, upload and delete files only in their own folder. The action checks the file type from its bytes, saves the public URL to `profiles.avatar_url`, and deletes the user's older files.
-- **`avatar_url` check:** it must be `https://` and contain `/storage/v1/object/public/avatars/<own id>/`. The host isn't checked in SQL; the app renders only URLs that start with `NEXT_PUBLIC_SUPABASE_URL` (`safeAvatarUrl` in `src/features/social/avatar.ts`).
+- **`avatar_url` check:** it must be `https://` and contain `/storage/v1/object/public/avatars/<own id>/`. The host isn't checked in SQL; the app renders only URLs that start with `NEXT_PUBLIC_SUPABASE_URL` (`safeAvatarUrl` in `src/features/social/avatar/avatar.ts`).
 
 ## Writing anime metadata
 

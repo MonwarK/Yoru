@@ -1,8 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AccountView } from "@/features/authentication/account-view";
-import { requireProfile } from "@/features/authentication/profile";
+import { AccountView } from "@/features/authentication/profile/account-view";
+import { requireProfile } from "@/features/authentication/profile/profile";
 import { countWatchlist } from "@/features/library/library-server";
 
 export const metadata: Metadata = { title: "Your account" };

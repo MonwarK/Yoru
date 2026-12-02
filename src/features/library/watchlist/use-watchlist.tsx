@@ -2,9 +2,9 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
-import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
+import { useSignInDialog } from "@/features/authentication/sign-in/sign-in-dialog";
 import type { AnimeSummary } from "@/lib/anilist/types";
-import { listSavedIds, toggleWatchlist } from "./library-actions";
+import { listSavedIds, toggleWatchlist } from "../library-actions";
 
 type WatchlistContextValue = {
   isSaved: (id: number) => boolean;

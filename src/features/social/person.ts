@@ -1,6 +1,9 @@
 /** Shared display helpers for people and activity (no server or client APIs). */
 
-import { safeAvatarUrl } from "./avatar";
+import { safeAvatarUrl } from "./avatar/avatar";
+
+/** Profile columns `toPersonCard` needs. */
+export const PERSON_FIELDS = "id, handle, display_name, bio, status, avatar_color, avatar_url, favorite_genre";
 
 export type PersonCard = {
   id: string;

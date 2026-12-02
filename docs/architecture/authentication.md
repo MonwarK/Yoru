@@ -16,7 +16,7 @@ The forms use Clerk's v7 custom-flow hooks (`useSignIn`, `useSignUp`), not Clerk
 
 ## Route protection
 
-`src/proxy.ts` stays a bare `clerkMiddleware()`. Each protected page calls `requireProfile(returnTo)` (`features/authentication/profile.ts`) inside its `<Suspense>` boundary:
+`src/proxy.ts` stays a bare `clerkMiddleware()`. Each protected page calls `requireProfile(returnTo)` (`features/authentication/profile/profile.ts`) inside its `<Suspense>` boundary:
 
 1. `auth.protect()` sends signed-out visitors to sign-in.
 2. A signed-in user without a profile goes to `/welcome`.
@@ -41,7 +41,7 @@ Still browser-only sample data: friends, activity feed, viewing stats and achiev
 
 ## Clerk instance settings this relies on
 
-- Email address required and verified by email code; password required (minimum 15 characters, which is the instance setting, mirrored in `sign-up-form.tsx`).
+- Email address required and verified by email code; password required (minimum 15 characters, which is the instance setting, mirrored in `features/authentication/sign-in/sign-up-form.tsx`).
 - First and last name enabled, optional (enabled for this feature through the Clerk MCP).
 - Google OAuth enabled.
 - Session token carries `role: authenticated` (from Clerk's Supabase integration).

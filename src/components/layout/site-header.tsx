@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { mainNav } from "@/config/site";
 import { useAuth, useUser } from "@clerk/nextjs";
-import { useAuthDialog } from "@/features/authentication/sign-in-dialog";
+import { useAuthDialog } from "@/features/authentication/sign-in/sign-in-dialog";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { parseGenre } from "@/config/site";
-import { requireProfile } from "@/features/authentication/profile";
+import { requireProfile } from "@/features/authentication/profile/profile";
 import { GenreFilter } from "@/features/catalog/genre-filter";
 import { SectionHeading } from "@/features/catalog/section-heading";
 import { getWatchlist } from "@/features/library/library-server";
-import { WatchlistView } from "@/features/library/watchlist-view";
+import { WatchlistView } from "@/features/library/watchlist/watchlist-view";
 
 export const metadata: Metadata = { title: "My watchlist" };
 

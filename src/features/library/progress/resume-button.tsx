@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import type { AnimeDetail } from "@/lib/anilist/types";
-import { getProgress } from "./library-server";
+import { getProgress } from "../library-server";
 import { resumeTarget, type ResumeTarget } from "./resume";
 
 type Show = Pick<AnimeDetail, "id" | "availableEpisodes" | "episodes" | "hasEpisodeTotal">;

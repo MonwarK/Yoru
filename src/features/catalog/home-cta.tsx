@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@clerk/nextjs";
-import { useAuthDialog } from "@/features/authentication/sign-in-dialog";
+import { useAuthDialog } from "@/features/authentication/sign-in/sign-in-dialog";
 
 const ctaClass =
   "focus-ring flex min-h-12 shrink-0 items-center justify-center gap-4 rounded-md bg-crimson px-6 text-sm font-semibold hover:bg-red-500";

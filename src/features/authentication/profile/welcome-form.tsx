@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { favoriteGenres } from "@/config/site";
-import { Field, inputClass, SubmitButton } from "./auth-ui";
+import { Field, inputClass, SubmitButton } from "../sign-in/auth-ui";
 import { createProfileAction, type WelcomeState } from "./profile-actions";
 
 export function WelcomeForm({ next, initial }: { next: string; initial: WelcomeState }) {

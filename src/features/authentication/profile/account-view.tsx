@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { Profile } from "./profile";
-import { SignOutButton } from "./sign-out-button";
+import { SignOutButton } from "../sign-in/sign-out-button";
 
-const outlineButton = "focus-ring flex min-h-11 items-center rounded-md border border-white/20 px-5 text-sm hover:bg-white/10";
+const outlineButton = buttonClass();
 
 export function AccountView({ profile, email, watchlistCount }: { profile: Profile; email: string | null; watchlistCount: number }) {
   return (
@@ -25,7 +26,7 @@ export function AccountView({ profile, email, watchlistCount }: { profile: Profi
             <Link href="/profile/me" className={outlineButton}>
               View your profile
             </Link>
-            <SignOutButton className={`${outlineButton} disabled:opacity-60`} />
+            <SignOutButton className={outlineButton} />
           </div>
         </section>
         <section className="rounded-xl border border-white/10 bg-white/[0.03] p-7">

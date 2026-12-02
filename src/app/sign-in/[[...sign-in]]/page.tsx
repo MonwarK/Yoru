@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AuthPage } from "@/features/authentication/auth-page";
+import { AuthPage } from "@/features/authentication/sign-in/auth-page";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 

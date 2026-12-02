@@ -1,12 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { AnimeCard, CardSaveButton } from "@/components/anime/anime-card";
-import { buttonStyles } from "@/components/ui/button-styles";
+import { Badge, Rating } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterPill } from "@/components/ui/filter-pill";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Panel } from "@/components/ui/panel";
+import { SearchField } from "@/components/ui/search-field";
+import { Switch } from "@/components/ui/switch";
 import { genres } from "@/config/site";
-import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
+import { useSignInDialog } from "@/features/authentication/sign-in/sign-in-dialog";
 import { previewCatalog } from "@/lib/anilist/preview-catalog";
+import { ColorSwatch, ShowcaseSection, TypeSample } from "./showcase-parts";
 
 const palette = [
   { name: "Canvas", hex: "#0D0E12" },
@@ -25,24 +33,12 @@ const typeScale = [
 ];
 
 const icons: IconName[] = ["search", "play", "plus", "check", "bookmark", "user", "arrow", "close"];
-const panel = "rounded-xl border border-white/10 bg-surface";
 
-function ShowcaseSection({ number, title, description, children }: { number: string; title: string; description: string; children: ReactNode }) {
-  return (
-    <section className="border-t border-white/10 py-9">
-      <div className="mb-6 flex items-start gap-4">
-        <span className="pt-1 text-xs font-semibold tracking-widest text-crimson-soft">{number}</span>
-        <div>
-          <h2 className="text-xl font-bold">{title}</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-300">{description}</p>
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** Interactive design library. All interactions are isolated previews. */
+/**
+ * Interactive design library. Every element here is the shared component the
+ * app uses (`@/components/ui/*`, `@/components/anime/*`); interactions are
+ * isolated previews.
+ */
 export function ComponentShowcase() {
   const openSignIn = useSignInDialog();
   const [active, setActive] = useState<string>("All anime");
@@ -57,126 +53,97 @@ export function ComponentShowcase() {
       <ShowcaseSection number="01" title="Color palette" description="Cinematic surfaces, warm crimson accents, and clear, readable neutrals.">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           {palette.map((color) => (
-            <div key={color.name} className="overflow-hidden rounded-lg border border-white/15">
-              <div className="h-24 border-b border-white/10" style={{ backgroundColor: color.hex }} />
-              <div className="p-3">
-                <p className="text-sm font-semibold">{color.name}</p>
-                <p className="mt-1 font-mono text-xs text-zinc-300">{color.hex}</p>
-              </div>
-            </div>
+            <ColorSwatch key={color.name} name={color.name} hex={color.hex} />
           ))}
         </div>
       </ShowcaseSection>
 
       <ShowcaseSection number="02" title="Typography" description="DM Sans. Expressive headlines, grounded body copy, and compact supporting details.">
-        <div className={`divide-y divide-white/10 px-6 ${panel}`}>
+        <Panel className="divide-y divide-white/10 px-6">
           {typeScale.map((type) => (
-            <div key={type.label} className="grid gap-3 py-6 md:grid-cols-[190px_1fr]">
-              <p className="text-sm text-zinc-300">{type.label}</p>
-              <p className={`min-w-0 ${type.style}`}>{type.text}</p>
-            </div>
+            <TypeSample key={type.label} label={type.label} text={type.text} className={type.style} />
           ))}
-        </div>
+        </Panel>
       </ShowcaseSection>
 
       <ShowcaseSection number="03" title="Buttons & actions" description="Primary, secondary, quiet, icon-only, and disabled states. Try the enabled controls.">
-        <div className={`flex flex-wrap items-center gap-4 p-6 ${panel}`}>
-          <button onClick={() => setNotice("Primary action selected. Your next adventure awaits.")} className={`${buttonStyles.primary} hover:bg-crimson-deep`}>
+        <Panel className="flex flex-wrap items-center gap-4 p-6">
+          <Button variant="primary" size="lg" onClick={() => setNotice("Primary action selected. Your next adventure awaits.")}>
             <Icon name="play" className="h-4 w-4 fill-current" />
             Primary action
-          </button>
-          <button onClick={openSignIn} className="focus-ring min-h-12 rounded-md border border-white/30 px-5 text-sm font-semibold hover:bg-white/10">
+          </Button>
+          <Button variant="secondary" size="lg" onClick={openSignIn}>
             Preview sign-in dialog
-          </button>
-          <button onClick={() => setNotice("Quiet action selected. No navigation or data was changed.")} className={buttonStyles.quiet}>
+          </Button>
+          <Button variant="accent" size="lg" onClick={() => setNotice("Accent action selected. Used for strong actions beside others.")}>
+            <Icon name="plus" className="h-4 w-4" />
+            Accent action
+          </Button>
+          <Button variant="quiet" size="lg" onClick={() => setNotice("Quiet action selected. No navigation or data was changed.")}>
             Quiet action
             <Icon name="arrow" className="h-4 w-4" />
-          </button>
-          <button
-            aria-label="Preview bookmark action"
+          </Button>
+          <IconButton
+            icon="bookmark"
+            label="Preview bookmark action"
+            size="lg"
             onClick={() => setNotice("Bookmark icon selected. This is an isolated component preview.")}
-            className="focus-ring flex h-12 w-12 items-center justify-center rounded-full border border-white/25 hover:bg-white/10"
-          >
-            <Icon name="bookmark" />
-          </button>
-          <button disabled className="min-h-12 cursor-not-allowed rounded-md border border-white/15 bg-white/5 px-5 text-sm text-zinc-300">
+          />
+          <Button size="lg" disabled>
             Unavailable
-          </button>
-        </div>
+          </Button>
+        </Panel>
         <p role="status" className="mt-4 min-h-6 text-sm text-zinc-300">
           {notice}
         </p>
       </ShowcaseSection>
 
       <ShowcaseSection number="04" title="Inputs & selection" description="Search, filter pills, and a toggle with visible interactive states. Search filters the example cards below.">
-        <div className={`grid gap-6 p-6 md:grid-cols-2 ${panel}`}>
-          <label className="block text-sm font-medium">
-            Search field
-            <span className="mt-3 flex items-center gap-3 rounded-md border border-white/25 bg-white/5 px-4 focus-within:ring-2 focus-within:ring-crimson-soft">
-              <Icon name="search" />
-              <input
-                value={sampleQuery}
-                onChange={(event) => setSampleQuery(event.target.value)}
-                placeholder="Search example cards..."
-                className="min-h-12 w-full min-w-0 bg-transparent text-sm outline-none"
-              />
-              {sampleQuery && (
-                <button aria-label="Clear example search" onClick={() => setSampleQuery("")} className="focus-ring flex h-11 w-11 items-center justify-center">
-                  <Icon name="close" />
-                </button>
-              )}
-            </span>
-          </label>
+        <Panel className="grid gap-6 p-6 md:grid-cols-2">
+          <SearchField
+            label="Search field"
+            value={sampleQuery}
+            onValueChange={setSampleQuery}
+            onClear={() => setSampleQuery("")}
+            clearLabel="Clear example search"
+            placeholder="Search example cards..."
+          />
           <div>
-            <p className="text-sm font-medium">Preference toggle</p>
-            <button
-              aria-pressed={notifications}
-              onClick={() => setNotifications((value) => !value)}
-              className="focus-ring mt-3 flex min-h-12 w-full items-center justify-between gap-4 rounded-md border border-white/25 px-4 text-left text-sm"
-            >
+            <p className="mb-3 text-sm font-medium">Preference toggle</p>
+            <Switch checked={notifications} onCheckedChange={setNotifications}>
               Release reminders
-              <span className={`flex h-6 w-11 shrink-0 items-center rounded-full px-1 transition-colors ${notifications ? "bg-crimson" : "bg-zinc-600"}`}>
-                <span className={`h-4 w-4 rounded-full bg-white transition-transform motion-reduce:transition-none ${notifications ? "translate-x-5" : ""}`} />
-              </span>
-            </button>
+            </Switch>
             <p className="mt-2 text-xs text-zinc-300">Preview only · Reminders are {notifications ? "on" : "off"}. No notifications are sent.</p>
           </div>
           <div className="md:col-span-2">
             <p className="mb-3 text-sm font-medium">Filter pills</p>
             <div className="flex flex-wrap gap-2">
               {genres.slice(0, 4).map((item) => (
-                <button
-                  key={item}
-                  aria-pressed={active === item}
-                  onClick={() => setActive(item)}
-                  className={`focus-ring min-h-11 rounded-full px-5 text-sm font-medium ${active === item ? "bg-crimson" : "bg-pill text-zinc-300 hover:bg-pill-hover"}`}
-                >
+                <FilterPill key={item} active={active === item} onClick={() => setActive(item)}>
                   {item}
-                </button>
+                </FilterPill>
               ))}
             </div>
             <p className="mt-3 text-xs text-zinc-300">Selected: {active} · Isolated selection preview.</p>
           </div>
-        </div>
+        </Panel>
       </ShowcaseSection>
 
       <ShowcaseSection number="05" title="Badges & iconography" description="Compact status indicators and a consistent, rounded 24-pixel icon language.">
         <div className="grid gap-5 md:grid-cols-2">
-          <div className={`flex flex-wrap items-center gap-3 p-6 ${panel}`}>
-            <span className="rounded bg-crimson-deep px-2 py-1 text-xs font-bold tracking-wide">TRENDING</span>
-            <span className="rounded bg-sage px-2 py-1 text-xs font-bold tracking-wide text-sage-ink">NEW SEASON</span>
-            <span className="rounded border border-white/25 px-2 py-1 text-xs text-zinc-300">SUB | DUB</span>
-            <span className="text-sm font-semibold">
-              <span className="text-gold">★</span> 8.7
-            </span>
-          </div>
-          <div className={`flex flex-wrap gap-3 p-6 ${panel}`}>
+          <Panel className="flex flex-wrap items-center gap-3 p-6">
+            <Badge variant="accent">TRENDING</Badge>
+            <Badge variant="fresh">NEW SEASON</Badge>
+            <Badge>SUB | DUB</Badge>
+            <Rating value="8.7" />
+          </Panel>
+          <Panel className="flex flex-wrap gap-3 p-6">
             {icons.map((icon) => (
               <div key={icon} role="img" aria-label={`${icon} icon`} title={icon} className="flex h-11 w-11 items-center justify-center rounded-md border border-white/10">
                 <Icon name={icon} />
               </div>
             ))}
-          </div>
+          </Panel>
         </div>
       </ShowcaseSection>
 
@@ -204,13 +171,16 @@ export function ComponentShowcase() {
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">
-            <p className="text-sm text-zinc-300">No example cards match “{sampleQuery}”.</p>
-            <button onClick={() => setSampleQuery("")} className="focus-ring mt-4 min-h-11 rounded-md border border-white/25 px-5 text-sm">
-              Clear search
-            </button>
-          </div>
+          <EmptyState title={`No example cards match “${sampleQuery}”.`} action={<Button onClick={() => setSampleQuery("")}>Clear search</Button>} />
         )}
+      </ShowcaseSection>
+
+      <ShowcaseSection number="07" title="Empty states" description="What a list shows when there’s nothing in it: a short title, a reason, and a next step.">
+        <EmptyState
+          title="A quiet moment in your world."
+          description="Add friends to see what they’re watching."
+          action={<ButtonLink href="/friends">Find friends</ButtonLink>}
+        />
       </ShowcaseSection>
     </>
   );

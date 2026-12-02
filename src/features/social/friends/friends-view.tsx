@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Poster } from "@/components/anime/poster";
-import { buttonStyles } from "@/components/ui/button-styles";
+import { buttonClass } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SearchField } from "@/components/ui/search-field";
 import { Icon } from "@/components/ui/icon";
 import { padEpisode } from "@/lib/utils/format";
-import type { ActivityKind } from "./activity-page";
-import { FriendAvatar } from "./friend-avatar";
+import type { ActivityKind } from "../activity/activity";
+import { loadFriendFeedPage, setActivityLike } from "../activity/activity-actions";
+import { LoadMoreButton } from "../activity/load-more-button";
+import { usePagedList } from "../activity/use-paged-list";
+import { FriendAvatar } from "../avatar/friend-avatar";
+import { activityText, timeAgo, type PersonCard } from "../person";
+import { acceptFriendRequest, removeFriendship, searchPeople, sendFriendRequest } from "./friend-actions";
 import type { FriendsPageData, Relation } from "./friends-data";
-import { LoadMoreButton } from "./load-more-button";
-import { activityText, timeAgo, type PersonCard } from "./person";
-import { acceptFriendRequest, loadFriendFeedPage, removeFriendship, searchPeople, sendFriendRequest, setActivityLike } from "./social-actions";
-import { usePagedList } from "./use-paged-list";
 
 const TABS = ["Activity", "My friends", "Requests", "Find friends"] as const;
 type Tab = (typeof TABS)[number];
@@ -22,8 +25,8 @@ type ActivityType = (typeof ACTIVITY_TYPES)[number];
 const kindOf = (type: ActivityType): ActivityKind | null => (type === "All activity" ? null : (type.toLowerCase() as ActivityKind));
 const tabId = (tab: string) => `social-tab-${tab.split(" ").join("-")}`;
 
-const button = buttonStyles.outline;
-const accentButton = buttonStyles.outlineAccent;
+const button = buttonClass();
+const accentButton = buttonClass({ variant: "accent" });
 
 export function FriendsView({ data }: { data: FriendsPageData }) {
   const router = useRouter();
@@ -106,7 +109,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
     const isBusy = busy === person.id;
     return (
       <>
-        <Link href={`/profile/${person.handle}`} className={`inline-flex items-center ${button}`}>
+        <Link href={`/profile/${person.handle}`} className={button}>
           View profile
         </Link>
         {state === "friend" && relation && (
@@ -150,7 +153,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                 `Friend request sent to ${person.displayName}.`,
               )
             }
-            className={`${accentButton} flex items-center gap-2`}
+            className={accentButton}
           >
             <Icon name="plus" className="h-4 w-4" />
             Add friend
@@ -182,7 +185,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
           <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl">Find your people.</h1>
           <p className="mt-4 text-sm leading-7 text-zinc-300">Keep up with your circle. Discover your next obsession through theirs.</p>
         </div>
-        <button onClick={() => setTab("Find friends")} className={`${accentButton} flex items-center gap-3`}>
+        <button onClick={() => setTab("Find friends")} className={buttonClass({ variant: "accent", className: "gap-3" })}>
           <Icon name="plus" />
           Find friends
         </button>
@@ -295,21 +298,21 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                   );
                 })}
                 {!visibleFeed.length && (
-                  <div className="rounded-xl border border-dashed border-white/20 p-10 text-center">
-                    <h3 className="text-lg font-semibold">A quiet moment in your world.</h3>
-                    <p className="mt-3 text-sm text-zinc-300">
-                      {friends.length ? "Try another filter, or check back after your friends watch something." : "Add friends to see what they’re watching."}
-                    </p>
-                    <button
-                      onClick={() => {
-                        changeFilter("all", "All activity");
-                        setTab("Find friends");
-                      }}
-                      className={`mt-5 ${button}`}
-                    >
-                      Find friends
-                    </button>
-                  </div>
+                  <EmptyState
+                    title="A quiet moment in your world."
+                    description={friends.length ? "Try another filter, or check back after your friends watch something." : "Add friends to see what they’re watching."}
+                    action={
+                      <button
+                        onClick={() => {
+                          changeFilter("all", "All activity");
+                          setTab("Find friends");
+                        }}
+                        className={button}
+                      >
+                        Find friends
+                      </button>
+                    }
+                  />
                 )}
                 <LoadMoreButton
                   hasMore={feedList.nextCursor !== null}
@@ -352,7 +355,7 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                 <p className="text-xs font-bold tracking-widest text-blush">A BIGGER WORLD AWAITS</p>
                 <h2 className="mt-3 text-lg font-bold">Different tastes. Great discoveries.</h2>
                 <p className="mt-3 text-sm leading-6 text-zinc-300">Find people on Yoru by name or username.</p>
-                <button onClick={() => setTab("Find friends")} className={`mt-4 flex items-center gap-2 ${button}`}>
+                <button onClick={() => setTab("Find friends")} className={buttonClass({ className: "mt-4" })}>
                   Explore people
                   <Icon name="arrow" className="h-4 w-4" />
                 </button>
@@ -366,16 +369,17 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
                 {tab === "Find friends" ? (results && results.query === query ? "Search results" : "New on Yoru") : tab === "Requests" ? "Your invitations" : "Your anime circle"}
               </h2>
               {tab === "Find friends" && (
-                <label className="flex w-full items-center gap-3 rounded-md border border-white/25 bg-surface px-3 focus-within:ring-2 focus-within:ring-crimson-soft sm:w-80">
-                  <Icon name="search" />
-                  <input
-                    aria-label="Search people"
-                    value={query}
-                    onChange={(event) => onSearch(event.target.value)}
-                    placeholder="Search name or username"
-                    className="min-h-11 w-full min-w-0 bg-transparent text-sm outline-none"
-                  />
-                </label>
+                <SearchField
+                  label="Search people"
+                  hideLabel
+                  size="md"
+                  surface="solid"
+                  value={query}
+                  onValueChange={onSearch}
+                  onClear={() => onSearch("")}
+                  placeholder="Search name or username"
+                  className="w-full sm:w-80"
+                />
               )}
             </div>
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -398,24 +402,24 @@ export function FriendsView({ data }: { data: FriendsPageData }) {
               ))}
             </div>
             {!peopleForTab.length && (
-              <div className="rounded-xl border border-dashed border-white/20 p-12 text-center">
-                <h3 className="text-lg font-semibold">Nothing here just yet.</h3>
-                <p className="mt-3 text-sm text-zinc-300">
-                  {tab === "Find friends"
+              <EmptyState
+                title="Nothing here just yet."
+                description={
+                  tab === "Find friends"
                     ? query.trim().length >= 2
                       ? "No one matches that name or username."
                       : "No one else is on Yoru yet. Invite a friend to join."
                     : tab === "Requests"
                       ? "You’re all caught up on requests."
-                      : "Find people in the Find friends tab."}
-                </p>
-              </div>
+                      : "Find people in the Find friends tab."
+                }
+              />
             )}
           </section>
         )}
       </div>
 
-      <Link href="/profile/me" className={`mt-8 inline-flex items-center gap-2 ${button}`}>
+      <Link href="/profile/me" className={buttonClass({ className: "mt-8" })}>
         <Icon name="user" className="h-4 w-4" />
         View your profile
       </Link>

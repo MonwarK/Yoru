@@ -112,6 +112,19 @@ project/
 
 Keep modules cohesive and avoid creating folders that contain only one trivial file unless there is a clear organisational benefit.
 
+### Folder organisation
+
+Keep folders easy to scan. Every file should sit where its name says it belongs.
+
+- When a feature folder grows past about 10 files, or holds more than one distinct area, group its files into subfolders by area. For example, `features/social/` has `activity/`, `avatar/`, `friends/` and `profile/`, and `features/library/` has `watchlist/` and `progress/`.
+- Keep only files shared by several subfolders at the feature root (for example, `features/social/person.ts` or `features/library/library-actions.ts`).
+- Keep a test next to the file it tests (`resume.ts` and `resume.test.ts`).
+- Import with `./` within a folder, `../` between subfolders of the same feature, and `@/` everywhere else.
+- `components/ui/` stays flat: each file is one independent building block.
+- Put hooks shared across features in `src/hooks/`, not in single-file folders.
+- When you move files, use `git mv` so history follows them. Update every import and any documentation that names the old path.
+- After a task, check that any folder you touched still follows these rules. Tidy it in the same task if it doesn't.
+
 ---
 
 ## 4. Design-Driven Development
@@ -183,6 +196,28 @@ Default design direction, when no reference is supplied:
 Avoid excessive gradients, glows, visual clutter, and decorative effects that do not support usability.
 
 Create reusable design tokens and components. Do not introduce one-off styling where an existing shared component or token is suitable.
+
+### Shared UI components
+
+The design library page (`/design`, built in `src/features/design-system/`) shows the app's shared components. Each one lives in its own file in `src/components/ui/`:
+
+| Component | Use for |
+| --- | --- |
+| `Button`, `ButtonLink`, `buttonClass` | Actions, and links styled as buttons. Variants: `primary`, `accent`, `secondary`, `outline`, `quiet`. Sizes: `md`, `lg`. |
+| `IconButton` | Icon-only buttons. `label` is required as the accessible name. |
+| `Badge`, `Rating` | Status labels (TRENDING, NEW SEASON, formats) and star scores. |
+| `SearchField` | Search inputs with an icon and an optional clear button. |
+| `Switch` | On/off settings (`role="switch"`). |
+| `FilterPill`, `FilterPillLink` | Filter chips that change page state, or that navigate to a URL. |
+| `Panel` | Raised surface for grouping content. |
+| `EmptyState` | What a list shows when it has nothing in it. |
+
+Rules:
+
+- Use these components before writing new button, badge, input, pill, panel or empty-state markup.
+- If a component doesn't fit, add a variant or prop to it rather than writing a one-off class string.
+- Pass `className` only for layout (margins, width, position). It can't reliably override a variant's own classes, because the project has no class-merging library.
+- When you add or change a shared component, show it on the design library page too.
 
 ---
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon } from "@/components/ui/icon";
+import { Badge, Rating } from "@/components/ui/badge";
+import { IconButton } from "@/components/ui/icon-button";
 import type { AnimeSummary } from "@/lib/anilist/types";
 import { Poster } from "./poster";
 
@@ -26,19 +27,12 @@ export function AnimeCard({ show, action, preload }: { show: AnimeSummary; actio
           <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/10" />
         </Link>
         {show.tag && (
-          <span
-            className={`absolute left-3 top-3 rounded px-2 py-1 text-xs font-bold tracking-wide ${
-              show.tag === "NEW SEASON" ? "bg-sage text-sage-ink" : "bg-[#e74047] text-white"
-            }`}
-          >
+          <Badge variant={show.tag === "NEW SEASON" ? "fresh" : "accent"} className="absolute left-3 top-3">
             {show.tag}
-          </span>
+          </Badge>
         )}
         {action && <div className="absolute bottom-2 right-2">{action}</div>}
-        <span className="pointer-events-none absolute bottom-4 left-3 text-sm font-semibold">
-          <span className="mr-1 text-gold">★</span>
-          {show.rating}
-        </span>
+        <Rating value={show.rating} className="pointer-events-none absolute bottom-4 left-3" />
       </div>
       <Link
         href={href}
@@ -50,7 +44,9 @@ export function AnimeCard({ show, action, preload }: { show: AnimeSummary; actio
         <span>{show.year}</span>
         <span aria-hidden="true">·</span>
         <span>{show.genre}</span>
-        <span className="ml-auto rounded border border-white/20 px-1 text-xs">{show.format || "TV"}</span>
+        <Badge size="sm" className="ml-auto">
+          {show.format || "TV"}
+        </Badge>
       </div>
     </article>
   );
@@ -59,14 +55,12 @@ export function AnimeCard({ show, action, preload }: { show: AnimeSummary; actio
 /** Round save/unsave control used on top of a card. */
 export function CardSaveButton({ title, saved, onToggle }: { title: string; saved: boolean; onToggle: () => void }) {
   return (
-    <button
-      type="button"
-      aria-label={saved ? `Remove ${title} from watchlist` : `Save ${title}`}
+    <IconButton
+      variant="overlay"
+      icon={saved ? "check" : "plus"}
+      label={saved ? `Remove ${title} from watchlist` : `Save ${title}`}
       aria-pressed={saved}
       onClick={onToggle}
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-red-600 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-    >
-      <Icon name={saved ? "check" : "plus"} />
-    </button>
+    />
   );
 }

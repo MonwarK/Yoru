@@ -1,19 +1,17 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Profile } from "@/features/authentication/profile";
-import { fromAnimeRow } from "@/features/library/anime-rows";
+import type { Profile } from "@/features/authentication/profile/profile";
 import type { Database } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { ACTIVITY_PAGE_SIZE, afterCursorFilter, parseCursor, toPage, type ActivityKind, type Page } from "./activity-page";
-import { toPersonCard, type PersonCard } from "./person";
-import type { ActivityItem } from "./profile-data";
+import type { FeedItem, Page } from "../activity/activity";
+import { fetchFriendFeed } from "../activity/activity-data";
+import { PERSON_FIELDS, toPersonCard, type PersonCard } from "../person";
 
-export const PERSON_FIELDS = "id, handle, display_name, bio, status, avatar_color, avatar_url, favorite_genre";
+type Db = SupabaseClient<Database>;
 
 export type Relation = { friendshipId: string; person: PersonCard; since: string };
 type FriendshipRow = { id: string; requester_id: string; addressee_id: string; status: "pending" | "accepted"; created_at: string; responded_at: string | null };
-export type FeedItem = ActivityItem & { person: PersonCard; liked: boolean };
 
 export type FriendsPageData = {
   viewerId: string;
@@ -74,18 +72,6 @@ export async function loadFriendsPage(viewer: Profile): Promise<FriendsPageData>
   return { viewerId: viewer.id, friends, incoming, outgoing, feed, suggestions };
 }
 
-type Db = SupabaseClient<Database>;
-
-export type FeedOptions = {
-  /** The previous page's `nextCursor`, or `null` for the first page. A malformed one throws. */
-  cursor: string | null;
-  /** Only this friend's activity (ignored unless they're in `friends`). */
-  friendId?: string | null;
-  kind?: ActivityKind | null;
-  /** Also count all matching activity (first page only). */
-  withTotal?: boolean;
-};
-
 /** The viewer's accepted friends as person cards, keyed by user ID. */
 export async function loadFriendPeople(supabase: Db, viewerId: string): Promise<Map<string, PersonCard>> {
   const { data, error } = await supabase.from("friendships").select("requester_id, addressee_id").eq("status", "accepted");
@@ -95,63 +81,4 @@ export async function loadFriendPeople(supabase: Db, viewerId: string): Promise<
   const { data: profiles, error: profileError } = await supabase.from("profiles").select(PERSON_FIELDS).in("id", ids);
   if (profileError) throw new Error(`Could not load profiles: ${profileError.message}`);
   return new Map(profiles.map((row) => [row.id, toPersonCard(row)]));
-}
-
-/**
- * One page of friends' activity, newest first, with whether the viewer liked
- * each item. Only activity by people in `friends` is read; RLS still applies
- * each friend's activity visibility.
- */
-export async function fetchFriendFeed(
-  supabase: Db,
-  viewerId: string,
-  friends: Map<string, PersonCard>,
-  { cursor, friendId = null, kind = null, withTotal = false }: FeedOptions,
-): Promise<Page<FeedItem> & { total: number }> {
-  const authorIds = friendId ? (friends.has(friendId) ? [friendId] : []) : [...friends.keys()];
-  if (!authorIds.length) return { items: [], nextCursor: null, total: 0 };
-
-  let query = supabase
-    .from("activities")
-    .select("id, user_id, kind, episode, note, like_count, created_at, anime(*)", withTotal ? { count: "exact" } : undefined)
-    .in("user_id", authorIds);
-  if (kind) query = query.eq("kind", kind);
-  if (cursor !== null) {
-    const after = parseCursor(cursor);
-    if (!after) throw new Error("Invalid activity cursor.");
-    query = query.or(afterCursorFilter(after));
-  }
-  const { data: activities, count, error } = await query
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(ACTIVITY_PAGE_SIZE + 1);
-  if (error) throw new Error(`Could not load activity: ${error.message}`);
-
-  const ids = activities.map((row) => row.id);
-  const { data: likes } = ids.length
-    ? await supabase.from("activity_likes").select("activity_id").eq("user_id", viewerId).in("activity_id", ids)
-    : { data: [] };
-  const liked = new Set((likes ?? []).map((row) => row.activity_id));
-
-  const page = toPage(activities, (rows) =>
-    rows.flatMap((row) => {
-      const person = friends.get(row.user_id);
-      return row.anime && person
-        ? [
-            {
-              id: row.id,
-              kind: row.kind,
-              episode: row.episode,
-              note: row.note,
-              likeCount: row.like_count,
-              createdAt: row.created_at,
-              anime: fromAnimeRow(row.anime),
-              person,
-              liked: liked.has(row.id),
-            },
-          ]
-        : [];
-    }),
-  );
-  return { ...page, total: count ?? 0 };
 }

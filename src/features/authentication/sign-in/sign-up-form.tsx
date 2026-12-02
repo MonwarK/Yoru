@@ -16,8 +16,8 @@ import {
   SubmitButton,
   TextButton,
 } from "./auth-ui";
-import { checkHandleAvailable } from "./profile-actions";
-import { suggestHandle, validateProfile, type ProfileErrors } from "./profile-fields";
+import { checkHandleAvailable } from "../profile/profile-actions";
+import { suggestHandle, validateProfile, type ProfileErrors } from "../profile/profile-fields";
 
 /** Matches the Clerk instance's password policy (Configure → Password). */
 const PASSWORD_MIN_LENGTH = 15;

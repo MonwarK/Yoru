@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import type { Page } from "./activity-page";
+import type { Page } from "./activity";
 
 type PageResult<T> = { ok: true; value: Page<T> } | { ok: false; error: string };
 

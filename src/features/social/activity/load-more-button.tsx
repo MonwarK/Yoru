@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonStyles } from "@/components/ui/button-styles";
+import { Button } from "@/components/ui/button";
 
 /** "Load more" under a paginated list, with its loading and error state. */
 export function LoadMoreButton({
@@ -18,9 +18,9 @@ export function LoadMoreButton({
   return (
     <div className="mt-6 flex flex-col items-center gap-2">
       {hasMore && (
-        <button type="button" onClick={onClick} disabled={pending} aria-busy={pending || undefined} className={`${buttonStyles.outline} disabled:opacity-70`}>
+        <Button onClick={onClick} disabled={pending} aria-busy={pending || undefined}>
           {pending ? "Loading…" : "Load more"}
-        </button>
+        </Button>
       )}
       <p role="status" className="min-h-5 text-sm text-red-300">
         {error}

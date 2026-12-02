@@ -1,7 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
+import { useSignInDialog } from "@/features/authentication/sign-in/sign-in-dialog";
 
 /** Shown in place of the player for signed-out visitors. */
 export function SignInToWatch() {
@@ -13,14 +14,10 @@ export function SignInToWatch() {
       </div>
       <h2 className="text-lg font-semibold md:text-2xl">Please sign in to watch.</h2>
       <p className="mt-3 max-w-sm text-sm leading-6 text-zinc-300">Sign in or create a free account to start watching.</p>
-      <button
-        type="button"
-        onClick={openSignIn}
-        className="focus-ring mt-6 flex min-h-11 items-center gap-3 rounded-md bg-crimson px-5 text-sm font-semibold hover:bg-red-500"
-      >
+      <Button variant="primary" onClick={openSignIn} className="mt-6">
         Sign in
         <Icon name="arrow" className="h-4 w-4" />
-      </button>
+      </Button>
     </div>
   );
 }

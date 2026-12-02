@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Wordmark } from "@/components/layout/wordmark";
-import { getCurrentProfile, insertProfile, profileDraftFromClerk } from "@/features/authentication/profile";
-import { safeRedirect, validateProfile, type ProfileErrors } from "@/features/authentication/profile-fields";
-import { WelcomeForm } from "@/features/authentication/welcome-form";
+import { getCurrentProfile, insertProfile, profileDraftFromClerk } from "@/features/authentication/profile/profile";
+import { safeRedirect, validateProfile, type ProfileErrors } from "@/features/authentication/profile/profile-fields";
+import { WelcomeForm } from "@/features/authentication/profile/welcome-form";
 
 export const metadata: Metadata = { title: "Welcome to Yoru", robots: { index: false } };
 

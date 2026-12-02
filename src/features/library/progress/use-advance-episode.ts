@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
-import { setEpisodeWatched } from "./library-actions";
+import { setEpisodeWatched } from "../library-actions";
 
 /**
  * Move on from an episode: mark it watched (signed-in users only), then go to

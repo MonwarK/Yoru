@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { Poster } from "@/components/anime/poster";
 import { FallbackImage } from "@/components/ui/fallback-image";
-import { ResumeButton, ResumeButtonFallback } from "@/features/library/resume-button";
-import { WatchlistHeroButton } from "@/features/library/watchlist-toggle";
+import { ResumeButton, ResumeButtonFallback } from "@/features/library/progress/resume-button";
+import { WatchlistHeroButton } from "@/features/library/watchlist/watchlist-toggle";
 import { summarize } from "@/lib/anilist/mappers";
 import type { AnimeDetail } from "@/lib/anilist/types";
 import { readable } from "@/lib/utils/format";

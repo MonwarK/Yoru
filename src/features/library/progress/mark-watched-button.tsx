@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
-import { useSignInDialog } from "@/features/authentication/sign-in-dialog";
-import { setEpisodeWatched } from "./library-actions";
+import { useSignInDialog } from "@/features/authentication/sign-in/sign-in-dialog";
+import { setEpisodeWatched } from "../library-actions";
 
 /**
  * Toggle "watched" for the current episode. Progress is sequential: marking

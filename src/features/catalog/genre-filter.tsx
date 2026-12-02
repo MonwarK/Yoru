@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { genres, type Genre } from "@/config/site";
-import { pillStyles } from "@/components/ui/button-styles";
+import { FilterPillLink } from "@/components/ui/filter-pill";
 
 /** Genre pills. Each pill is a link, so filters are shareable URLs. */
 export function GenreFilter({
@@ -27,15 +26,9 @@ export function GenreFilter({
     <div className="mb-8 flex gap-2 overflow-x-auto border-b border-white/10 pb-6">
       <nav aria-label="Anime genres" className="flex gap-2">
         {options.map((genre) => (
-          <Link
-            key={genre}
-            href={hrefFor(genre)}
-            scroll={false}
-            aria-current={active === genre ? "page" : undefined}
-            className={`${pillStyles.base} flex items-center ${active === genre ? pillStyles.active : pillStyles.inactive}`}
-          >
+          <FilterPillLink key={genre} href={hrefFor(genre)} scroll={false} active={active === genre}>
             {genre}
-          </Link>
+          </FilterPillLink>
         ))}
       </nav>
       <div className="ml-auto hidden shrink-0 items-center gap-2 pl-5 text-xs text-zinc-300 md:flex">

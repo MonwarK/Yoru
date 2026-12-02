@@ -1,6 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { WatchlistCardToggle } from "@/features/library/watchlist-toggle";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { WatchlistCardToggle } from "@/features/library/watchlist/watchlist-toggle";
 import type { AnimeSummary } from "@/lib/anilist/types";
 import { AnimeCard } from "./anime-card";
 
@@ -26,12 +27,15 @@ export function EmptyCatalog({
   cta?: string;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-white/20 px-6 py-16 text-center">
-      <h3 className="text-xl font-semibold">{title}</h3>
-      <p className="mt-3 text-sm text-zinc-300">{description}</p>
-      <Link href="/" className="focus-ring mt-6 inline-flex min-h-11 items-center rounded-md bg-red-500 px-5 text-sm font-semibold">
-        {cta}
-      </Link>
-    </div>
+    <EmptyState
+      size="lg"
+      title={title}
+      description={description}
+      action={
+        <ButtonLink href="/" variant="primary">
+          {cta}
+        </ButtonLink>
+      }
+    />
   );
 }
