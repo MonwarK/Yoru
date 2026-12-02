@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { EmbedSource } from "@/config/embeds";
+import { setEpisodeWatched } from "@/features/library/library-actions";
 import { useAdvanceEpisode } from "@/features/library/use-advance-episode";
-import { parseEmbedEpisode, type EmbedEpisode } from "./embed-messages";
+import { hasWatchedMost, parseEmbedPlayback, type EmbedPlayback } from "./embed-messages";
 import { PlayerTemplate } from "./player-template";
 
 /** Accept only well-formed https URLs without credentials. */
@@ -39,17 +40,23 @@ const serverMemory = new Map<"preferred", string>();
  * When the player reports (via `postMessage`) a different episode than the
  * page shows, e.g. after its own "Next episode" button, the page navigates to
  * that episode so the title, episode list and "Mark as watched" stay in step.
+ *
+ * The episode (or film) is marked watched once playback passes most of its
+ * length; see `hasWatchedMost`.
  */
 export function EmbedPlayer({
   animeId,
   episode,
   sources,
   title,
+  runtimeMinutes = null,
 }: {
   animeId: number;
   episode: number;
   sources: EmbedSource[];
   title: string;
+  /** AniList runtime per episode (or of the film), used when the player doesn't send a duration. */
+  runtimeMinutes?: number | null;
 }) {
   const router = useRouter();
   const advance = useAdvanceEpisode();
@@ -59,6 +66,7 @@ export function EmbedPlayer({
   );
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const navigatingTo = useRef<string | null>(null);
+  const markedWatched = useRef(false);
   const current = valid.find((source) => source.id === selectedId) ?? valid[0];
 
   if (!current) return <PlayerTemplate />;
@@ -68,8 +76,24 @@ export function EmbedPlayer({
     setSelectedId(id);
   };
 
-  const followPlayer = (target: EmbedEpisode) => {
-    if (target.animeId === animeId && target.episode === episode) return;
+  const onPlayback = (playback: EmbedPlayback) => {
+    const samePage = playback.animeId === animeId && playback.episode === episode;
+    if (!samePage) followPlayer(playback);
+    else if (!markedWatched.current && hasWatchedMost(playback, runtimeMinutes ? runtimeMinutes * 60 : null)) {
+      markedWatched.current = true;
+      void setEpisodeWatched(animeId, episode, true)
+        .then((result) => {
+          // Show it in "Mark as watched" and the episode list.
+          if (result.ok) router.refresh();
+          else markedWatched.current = false;
+        })
+        .catch(() => {
+          markedWatched.current = false;
+        });
+    }
+  };
+
+  const followPlayer = (target: EmbedPlayback) => {
     const href = `/watch/${target.animeId}/${target.episode}`;
     // Players report several times a second; navigate once.
     if (navigatingTo.current === href) return;
@@ -98,7 +122,7 @@ export function EmbedPlayer({
           sandboxed={current.sandbox === true}
           title={`${title} · ${current.label}`}
           onLoaded={setLoadedUrl}
-          onEpisode={followPlayer}
+          onPlayback={onPlayback}
         />
       </div>
 
@@ -165,7 +189,7 @@ const liveFrames = new Set<HTMLIFrameElement>();
  *    which blanks it too. Returning to the page reloads it.
  *
  * The address is set here, not as a `src` prop, so the frame loads once.
- * It also reports the episode the player says it's on, accepting messages
+ * It also reports the player's playback events, accepting messages
  * only from the embed's own origin and from this frame (or frames inside it).
  */
 function EmbedFrame({
@@ -173,16 +197,16 @@ function EmbedFrame({
   sandboxed,
   title,
   onLoaded,
-  onEpisode,
+  onPlayback,
 }: {
   url: string;
   sandboxed: boolean;
   title: string;
   onLoaded: (url: string) => void;
-  onEpisode: (target: EmbedEpisode) => void;
+  onPlayback: (playback: EmbedPlayback) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const reportEpisode = useEffectEvent(onEpisode);
+  const reportPlayback = useEffectEvent(onPlayback);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -206,8 +230,8 @@ function EmbedFrame({
       const contentWindow = element.contentWindow;
       if (event.origin !== origin || !event.source || !contentWindow) return;
       if (!isFromFrame(event.source, contentWindow)) return;
-      const target = parseEmbedEpisode(event.data);
-      if (target) reportEpisode(target);
+      const playback = parseEmbedPlayback(event.data);
+      if (playback) reportPlayback(playback);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
